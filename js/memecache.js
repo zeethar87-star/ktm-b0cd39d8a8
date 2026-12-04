@@ -29,9 +29,18 @@
   }
 
   // مسار الفيديو: من الجهاز لو اتحفظ، وإلا من اللابتوب زي الأول
-  const src = (path) => urls.get(path) || path;
+  // على نسخة جيت هاب: لو نفق البيت شغّال (homehop.js حط HOME_MEDIA) الميمز بتيجي من اللابتوب، ولو اتحفظت قبل كده بتشتغل من الجهاز حتى والنفق مقفول
+  const remote = (p) => (root.HOME_MEDIA ? `${root.HOME_MEDIA.base}/${p}?token=${encodeURIComponent(root.HOME_MEDIA.token)}` : p);
+  const src = (path) => urls.get(path) || (/^assets\/reactions\//.test(path) ? remote(path) : path);
+  let warming = false;
 
   async function warm() {
+    if (warming) return;
+    warming = true;
+    try { await warmAll(); } finally { warming = false; }
+  }
+
+  async function warmAll() {
     const assets = (root.REACTIONS && root.REACTIONS.assets) || {};
     const heroes = (root.YT_CLIPS || []).filter((c) => c.ok && !c.blocked && c.file);
     const files = [...new Set(Object.values(assets).concat(heroes).map((a) => a.file).filter(Boolean))];
@@ -45,7 +54,7 @@
     for (const p of paths) {
       if (urls.has(p)) continue;
       try {
-        const res = await fetch(p);
+        const res = await fetch(remote(p));
         if (!res.ok) continue;
         const blob = await res.blob();
         await req("readwrite", (s) => s.put(blob, p));
@@ -57,5 +66,6 @@
   const ready = (/^https?:$/.test(location.protocol) && "indexedDB" in root)
     ? new Promise((ok) => setTimeout(ok, 2000)).then(warm).catch(() => {}) // بعد ما الصفحة تفتح، عشان مانبطّأش أول شاشة
     : Promise.resolve();
+  if (typeof root.addEventListener === "function") root.addEventListener("home-media", () => { warm().catch(() => {}); });
   root.MemeCache = { src, ready, count: () => urls.size };
 })(window);
