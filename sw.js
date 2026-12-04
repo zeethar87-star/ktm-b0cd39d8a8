@@ -1,5 +1,5 @@
 // Service Worker لموقع تدريب أسلم ويقين: يشتغل أوفلاين فورًا، ومايكسرش الفيديوهات ولا المزامنة.
-const CACHE_NAME = "ktm-v14";
+const CACHE_NAME = "ktm-v15";
 const CORE_SHELL = [
   "./",
   "index.html",

@@ -397,7 +397,10 @@
     });
   }
 
-  const ready = (API || cloudCfg) ? Promise.race([pullAll(), new Promise((ok) => setTimeout(ok, 4500))]) : Promise.resolve();
+  // لو السحابة أبطأ من 4.5 ثانية الشاشة الأولى بتترسم قبل التقدّم؛ pulled + raceLost بيخلّوا التطبيق يرسم الرئيسية تاني لما التقدّم يوصل
+  let raceLost = false;
+  const pulled = (API || cloudCfg) ? pullAll() : Promise.resolve();
+  const ready = (API || cloudCfg) ? Promise.race([pulled, new Promise((ok) => setTimeout(() => { raceLost = true; ok(); }, 4500))]) : Promise.resolve();
   if ((API || cloudCfg) && typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && dirty.size) { if (timer) clearTimeout(timer); flush(); }
@@ -416,6 +419,8 @@
     syncMode: null,
     synced: !!(API || cloudCfg),
     ready,
+    pulled,
+    raceLost: () => raceLost,
     hasCloud: () => !!cloudCfg,
     getCloudConfig: () => cloudCfg,
     configureCloud(url, token) {

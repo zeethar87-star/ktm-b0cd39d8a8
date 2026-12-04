@@ -2481,4 +2481,6 @@
     document.body.classList.toggle("has-dock", !!b);
   }  new MutationObserver(() => { if (!dockQueued) { dockQueued = true; requestAnimationFrame(updateDock); } }).observe(document.getElementById("app"), { childList: true, subtree: true });
   home();
+  // السحابة بطيئة أحيانًا: لو التقدّم وصل بعد ما الرئيسية اترسمت وماحدش دخل درس، نرسمها تاني
+  if (S && S.pulled && S.raceLost) S.pulled.then(() => { if (S.raceLost() && currentKid === null) home(); }).catch(() => {});
 })();
