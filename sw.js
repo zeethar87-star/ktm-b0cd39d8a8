@@ -3,14 +3,14 @@ const CACHE_NAME = "ktm-v15";
 const CORE_SHELL = [
   "./",
   "index.html",
-  "css/style.css?v=20261204-v13",
+  "css/style.css?v=20261204-v15",
   "css/wordshow.css?v=20261123-v10",
-  "js/version.js?v=20261204-v13",
-  "js/sync.js?v=20261204-v13",
-  "js/store.js?v=20261204-v13",
-  "js/progress-rings.js?v=20261204-v13",
-  "js/long-division-motion.js?v=20261204-v13",
-  "js/app.js?v=20261204-v13",
+  "js/version.js?v=20261204-v15",
+  "js/sync.js?v=20261204-v15",
+  "js/store.js?v=20261204-v15",
+  "js/progress-rings.js?v=20261204-v15",
+  "js/long-division-motion.js?v=20261204-v15",
+  "js/app.js?v=20261204-v15",
 ];
 
 self.addEventListener("install", (event) => {
