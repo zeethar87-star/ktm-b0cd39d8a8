@@ -310,6 +310,8 @@
   const chain = {};
   function syncProfile(p) {
     const run = async () => {
+      // التسجيلات الصوتية للبيت بس: على نسخة السحابة مالهاش مسار، وده مش فشل (كان بيوقّع المزامنة كلها «أوفلاين»)
+      if (p === "audio" && !API) return "skip";
       let okMode = null;
       let lastErr = null;
       if (API) {
