@@ -232,6 +232,17 @@
     return (rv[q.id] && rv[q.id].status) || (bankOfQ[q.id] && bankOfQ[q.id].autoApproved ? "approved" : "draft");
   }
 
+  // حالة المزامنة فوق الكروت: تحذير لو الجهاز مش متوصّل بالسحابة، وإلا آخر مرة اتزامن فيها مع البيت/السحابة
+  function syncNote() {
+    if (!S) return null;
+    if (S.noSync) return h("div", { class: "card", style: "border:2px solid #f59e0b;margin:8px 0" }, "⚠️ الرابط ده من غير مفتاح المزامنة: اللي بتذاكره هنا بيتحفظ على الموبايل ده بس ومش هيوصل لبابا ولا للبيت. افتح الرابط الطويل اللي بابا بعتهولك.");
+    const t = S.lastSyncAt ? S.lastSyncAt() : 0;
+    if (!S.synced || !t) return null;
+    const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+    const ago = mins < 1 ? "دلوقتي" : mins < 60 ? `قبل ${mins} دقيقة` : mins < 1440 ? `قبل ${Math.round(mins / 60)} ساعة` : `قبل ${Math.round(mins / 1440)} يوم`;
+    return h("p", { class: "muted", style: "font-size:13px;text-align:center;margin:4px 0" }, `${S.syncMode === "cloud" ? "☁️" : "🏠"} آخر مزامنة: ${ago}`);
+  }
+
   // ── البداية ──
   async function home() {
     currentKid = null; activeBankLang = null; currentBankId = null;
@@ -257,6 +268,7 @@
     render(
       h("h1", {}, "تدريب أسلم ويقين 🎮"),
       h("p", { class: "muted" }, "كل درس مستوى: اكسب 3 نجوم، واهزم زعيم كل وحدة. وكل غلطة بتبقى وحش يرجعلك لحد ما تقفله."),
+      syncNote(),
       h("div", { class: "kids" }, cards),
       shareCard(),
       versionLine(),

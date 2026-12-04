@@ -237,6 +237,7 @@
       if (!document.body) return;
       if (badgeHideTimer) { clearTimeout(badgeHideTimer); badgeHideTimer = null; }
       if (ok) {
+        try { localStorage.setItem("lastSyncAt", String(Date.now())); } catch (e) { /* مش مهم */ }
         if (!badge) return;
         badge.style.background = "#d1fae5";
         badge.style.color = "#065f46";
@@ -419,6 +420,9 @@
     syncMode: null,
     synced: !!(API || cloudCfg),
     ready,
+    // نسخة جيت هاب من غير مفتاح المزامنة: التقدّم بيتحفظ على الجهاز ده بس ومش هيوصل للبيت ولا للسحابة أبدًا
+    noSync: typeof location !== "undefined" && /\.github\.io$/.test(location.hostname) && !API && !cloudCfg,
+    lastSyncAt: () => { try { return Number(localStorage.getItem("lastSyncAt") || "0"); } catch (e) { return 0; } },
     pulled,
     raceLost: () => raceLost,
     hasCloud: () => !!cloudCfg,
