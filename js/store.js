@@ -434,6 +434,32 @@
       if (cloudCfg) pullAll();
     },
     forceSync: () => { PROFILES.forEach((p) => dirty.add(p)); return flush(); },
+    // زرار «رفع التقدّم الحالي»: يرفع اللي على الجهاز للسحابة ويدمجه (الدمج بياخد الأكبر والأحدث ومابيمسحش حاجة)، وبعدها البيت بيسحبه من السحابة.
+    // قبل الرفع بنحفظ نسخة احتياطية على الجهاز (uploadBackup) من غير تسجيلات الصوت التقيلة.
+    async uploadNow() {
+      if (!cloudCfg) throw new Error("no-cloud");
+      const names = ["aslam", "yaqeen", "family"];
+      const sum = (o) => (o ? { attempts: (o.attempts || []).length, coins: o.coins || 0, states: Object.keys(o.states || {}).length } : { attempts: 0, coins: 0, states: 0 });
+      const before = {}; const snap = {};
+      for (const p of names) {
+        const l = await readLocal(p);
+        before[p] = sum(l);
+        if (l) { const c = JSON.parse(JSON.stringify(l)); if (Array.isArray(c.feedback)) c.feedback.forEach((f) => { if (f && f.audio) f.audio = ""; }); snap[p] = c; }
+      }
+      try { localStorage.setItem("uploadBackup", JSON.stringify({ t: Date.now(), data: snap })); } catch (e) { /* المساحة خلصت: نكمّل، الرفع نفسه مابيمسحش حاجة */ }
+      const modes = [];
+      for (const p of names) modes.push(await syncProfile(p)); // لو فشل أي واحد بيرمي خطأ والتقدّم يفضل على الجهاز
+      retryAttempt = 0; dirty.clear(); persistQueue(); setOnline(true, modes.includes("lan") ? "lan" : "cloud");
+      const after = {};
+      for (const p of names) after[p] = sum(await readLocal(p));
+      let homeBeatAgeSec = null;
+      try {
+        const r = await fetchT(cloudCfg.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: cloudCfg.token, action: "tunnel_get" }) }, 15000);
+        const j = await r.json();
+        if (j && j.ok) homeBeatAgeSec = j.homeBeatAgeSec;
+      } catch (e) { /* مش مهم: بس عشان نقول لو اللابتوب شغّال */ }
+      return { before, after, homeBeatAgeSec };
+    },
     async get(key, fallback) {
       if (profileOf(key)) await ready;
       const v = await rawGet(key);

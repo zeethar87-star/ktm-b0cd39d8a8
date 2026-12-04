@@ -243,6 +243,43 @@
     return h("p", { class: "muted", style: "font-size:13px;text-align:center;margin:4px 0" }, `${S.syncMode === "cloud" ? "☁️" : "🏠"} آخر مزامنة: ${ago}`);
   }
 
+  // زرار «رفع التقدّم الحالي» في أول الصفحة: يرفع اللي على الموبايل للسحابة ويدمجه، والبيت بيسحبه بعدها (الدمج مابيمسحش حاجة)
+  function setModal(...nodes) { modalBody.replaceChildren(...nodes); if (!modal.open) modal.showModal(); }
+  function uploadCard() {
+    if (!S || !(S.hasCloud() || S.noSync)) return null;
+    return h("button", { class: "btn big", style: "width:100%;margin:0 0 8px", onclick: () => (S.hasCloud() ? doUpload() : askLink()) }, "⬆️ رفع التقدّم الحالي");
+  }
+  function askLink() {
+    const ta = h("textarea", { rows: "4", style: "width:100%", dir: "ltr", placeholder: "الصق الرابط الطويل هنا" });
+    setModal(h("h3", {}, "الصق الرابط الطويل"),
+      h("p", { class: "muted" }, "الرابط اللي بابا بعتهولك (فيه كلمة cloud وكلمة token). تقدّمك اللي على الموبايل مش هيتمسح."), ta,
+      h("button", { class: "btn big", onclick: async () => {
+        try {
+          const u = new URL(ta.value.trim());
+          const c = u.searchParams.get("cloud"), t = u.searchParams.get("token");
+          if (!c || !t) throw new Error("bad");
+          S.configureCloud(c, t);
+          await doUpload();
+        } catch (e) { ta.value = ""; ta.placeholder = "الرابط مش صح، انسخه كامل من أوله لآخره"; }
+      } }, "رفع"));
+  }
+  async function doUpload() {
+    setModal(h("h3", {}, "⬆️ بيرفع تقدّمك..."), h("p", { class: "muted" }, "استنى ثواني ومتقفلش الصفحة. ممكن ياخد لحد دقيقة لو النت ضعيف."));
+    try {
+      const r = await S.uploadNow();
+      const st = await settings();
+      const line = (kid) => h("p", {}, `${AVATAR[kid]} ${st.names[kid]}: على الموبايل ${r.before[kid].attempts} محاولة ← بعد الدمج ${r.after[kid].attempts} محاولة (🪙 ${r.after[kid].coins})`);
+      const homeOn = r.homeBeatAgeSec != null && r.homeBeatAgeSec < 600;
+      setModal(h("h3", {}, "✅ اترفع واتدمج"), line("aslam"), line("yaqeen"),
+        h("p", { class: "muted" }, homeOn ? "💻 اللابتوب شغّال في البيت: هيسحب التقدّم ويدمجه خلال 3 دقايق تقريبًا." : "💻 اللابتوب مش متصل دلوقتي: التقدّم محفوظ في السحابة وهيتدمج في البيت أول ما يشتغل."),
+        h("p", { class: "muted" }, "مفيش حاجة اتمسحت من الموبايل، وخدنا نسخة احتياطية قبل الرفع."));
+      home();
+    } catch (e) {
+      setModal(h("h3", {}, "❌ ماتمّش الرفع"), h("p", {}, "النت ضعيف أو السحابة بطيئة. تقدّمك لسه محفوظ على الموبايل زي ما هو. جرّب تاني."),
+        h("button", { class: "btn big", onclick: () => doUpload() }, "جرّب تاني"));
+    }
+  }
+
   // ── البداية ──
   async function home() {
     currentKid = null; activeBankLang = null; currentBankId = null;
@@ -266,6 +303,7 @@
         strip));
     }
     render(
+      uploadCard(),
       h("h1", {}, "تدريب أسلم ويقين 🎮"),
       h("p", { class: "muted" }, "كل درس مستوى: اكسب 3 نجوم، واهزم زعيم كل وحدة. وكل غلطة بتبقى وحش يرجعلك لحد ما تقفله."),
       syncNote(),
