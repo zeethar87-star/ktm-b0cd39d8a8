@@ -20,8 +20,25 @@
   window.addEventListener("unhandledrejection", (e) => showError(String((e.reason && e.reason.message) || e.reason)));
   window.addEventListener("error", (e) => showError(e.message));
 
-  const KIDS = ["yaqeen", "aslam"];
+  const KIDS = ["aslam", "yaqeen"]; // أسلم الأكبر فبيطلع الأول
   const AVATAR = { yaqeen: "🦋", aslam: "🦁" }; // يقين بتحب الفراشات
+  // فراشة كيوت لـ يقين (رسمة جاهزة بدل إيموجي الفراشة اللي بتشبه الليدي باج): جناحات وردي وبنفسجي، وش بيضحك، قلوب
+  const CUTE_BUTTERFLY = '<svg viewBox="0 0 100 100" width="1em" height="1em" aria-hidden="true" style="display:block;margin:0 auto">'
+    + '<path d="M48 40 C34 10 6 14 8 38 C9 52 30 56 48 48Z" fill="#ff9ec7"/><path d="M52 40 C66 10 94 14 92 38 C91 52 70 56 52 48Z" fill="#ff9ec7"/>'
+    + '<path d="M48 52 C30 54 12 62 20 80 C28 92 46 80 49 60Z" fill="#c4a7ff"/><path d="M52 52 C70 54 88 62 80 80 C72 92 54 80 51 60Z" fill="#c4a7ff"/>'
+    + '<circle cx="24" cy="32" r="6" fill="#fff" opacity=".85"/><circle cx="76" cy="32" r="6" fill="#fff" opacity=".85"/>'
+    + '<circle cx="28" cy="74" r="4.5" fill="#fff" opacity=".85"/><circle cx="72" cy="74" r="4.5" fill="#fff" opacity=".85"/>'
+    + '<ellipse cx="50" cy="52" rx="7" ry="24" fill="#8a5cf6"/><circle cx="50" cy="30" r="12" fill="#ffe3f0" stroke="#8a5cf6" stroke-width="2.5"/>'
+    + '<circle cx="45.5" cy="29" r="2" fill="#4a2a8a"/><circle cx="54.5" cy="29" r="2" fill="#4a2a8a"/><circle cx="42" cy="34" r="2.6" fill="#ff7eb3" opacity=".7"/><circle cx="58" cy="34" r="2.6" fill="#ff7eb3" opacity=".7"/>'
+    + '<path d="M46.5 33.5 Q50 37 53.5 33.5" fill="none" stroke="#4a2a8a" stroke-width="1.8" stroke-linecap="round"/>'
+    + '<path d="M45 19 Q40 8 34 10" fill="none" stroke="#8a5cf6" stroke-width="2" stroke-linecap="round"/><path d="M55 19 Q60 8 66 10" fill="none" stroke="#8a5cf6" stroke-width="2" stroke-linecap="round"/>'
+    + '<circle cx="33" cy="10" r="3" fill="#ff5c9a"/><circle cx="67" cy="10" r="3" fill="#ff5c9a"/></svg>';
+  function avatarNode(kid) {
+    if (kid !== "yaqeen") return AVATAR[kid];
+    const s = document.createElement("span");
+    s.innerHTML = CUTE_BUTTERFLY;
+    return s;
+  }
   const MONSTER = { alive: ["👾", "🐙", "🦖", "👹"], zombie: "🧟", locked: "🪦" };
   const DEFAULTS = {
     pin: "1234",
@@ -229,7 +246,7 @@
       const strip = summary ? window.ProgressRings.renderCompactStrip(summary) : null;
       // جوه الزرار عناصر غير أزرار بس، عشان قارئ الشاشة يقرا اسمه صح
       cards.push(h("button", { class: "card kid", "aria-label": `العب يا ${st.names[kid]} — ${subjects}`, onclick: () => openKid(kid) },
-        h("span", { class: "avatar" }, AVATAR[kid]),
+        h("span", { class: "avatar" }, avatarNode(kid)),
         h("span", { class: "name block" }, st.names[kid]),
         summary ? h("span", { class: "muted block", style: "font-weight:700;color:var(--accent)" }, `إنجاز المنهج: ${summary.totalPct}% (${summary.closedCount}/${summary.totalSubjects} قفّل)`) : h("span", { class: "muted block" }, subjects),
         h("span", { class: "coins block" }, `🪙 ${d.coins}  ⭐ ${banksOf(kid).reduce((sum, b) => sum + bankStars(b, d), 0)}`),
@@ -575,7 +592,7 @@
     if (banks.length === 1) return pick(banks[0]);
     const summary = window.ProgressRings ? window.ProgressRings.compute(kid, banks, d) : null;
     render(h("div", { class: "card stack", style: "text-align:center" },
-      h("div", { class: "monster" }, AVATAR[kid]), h("h2", {}, `هنذاكر إيه يا ${st.names[kid]}؟`),
+      h("div", { class: "monster" }, avatarNode(kid)), h("h2", {}, `هنذاكر إيه يا ${st.names[kid]}؟`),
       summary ? h("div", { class: "stack" },
         h("div", { class: "muted", style: "font-weight:700" }, `تقدّم المنهج: ${summary.totalPct}% (${summary.closedCount}/${summary.totalSubjects} مادة مقفولة)`),
         window.ProgressRings.renderCompactStrip(summary, (id) => { const b = banks.find((x) => x.id === id); if (b) pick(b); })) : null,

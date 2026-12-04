@@ -399,7 +399,8 @@ body.lang-en .tr-line, body.lang-en .tr-lesson { display: none; }
   .big-stars { font-size: 44px; }
 
   /* الرئيسية والخرايط */
-  .kids { grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .kids { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px; margin: 8px 0; } /* كارت لكل ولد تحت بعض على الموبايل (كان 1fr 1fr وبيطلع برّه الشاشة) */
+  .kids > * { min-width: 0; }
   .kid .avatar { font-size: 44px; }
   .kid .name { font-size: 22px; }
   .kid .muted { font-size: 13px; line-height: 1.35; }

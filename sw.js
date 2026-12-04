@@ -1,16 +1,16 @@
 // Service Worker لموقع تدريب أسلم ويقين: يشتغل أوفلاين فورًا، ومايكسرش الفيديوهات ولا المزامنة.
-const CACHE_NAME = "ktm-v15";
+const CACHE_NAME = "ktm-v16";
 const CORE_SHELL = [
   "./",
   "index.html",
-  "css/style.css?v=20261204-v15",
+  "css/style.css?v=20261204-v16",
   "css/wordshow.css?v=20261123-v10",
-  "js/version.js?v=20261204-v15",
-  "js/sync.js?v=20261204-v15",
-  "js/store.js?v=20261204-v15",
-  "js/progress-rings.js?v=20261204-v15",
-  "js/long-division-motion.js?v=20261204-v15",
-  "js/app.js?v=20261204-v15",
+  "js/version.js?v=20261204-v16",
+  "js/sync.js?v=20261204-v16",
+  "js/store.js?v=20261204-v16",
+  "js/progress-rings.js?v=20261204-v16",
+  "js/long-division-motion.js?v=20261204-v16",
+  "js/app.js?v=20261204-v16",
 ];
 
 self.addEventListener("install", (event) => {
