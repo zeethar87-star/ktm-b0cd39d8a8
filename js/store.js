@@ -299,7 +299,7 @@
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body,
       keepalive: body.length < 60000,
-    }, 20000);
+    }, 45000); // جوجل سكريبت أبطأ من سيرفر البيت: طلبات الولدين والعيلة بتتصفّ ورا بعض
     if (!res.ok) throw new Error("السحابة ردت بـ " + res.status);
     const ans = await res.json();
     if (!ans || !ans.ok) throw new Error((ans && ans.error) || "خطأ سحابي");
