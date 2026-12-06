@@ -4,6 +4,6 @@
   const have = new Set(Object.values(window.WORDLIB).filter((w) => w.kid === "yaqeen").map((w) => w.word));
   for (const w of ((window.YQ_VOCAB || {}).words || [])) {
     if (have.has(w.word)) continue;
-    window.WORDLIB[w.id] = Object.assign({ kid: "yaqeen", bank: "yaqeen-english" }, w);
+    window.WORDLIB[w.id] = Object.assign({ kid: "yaqeen", bank: "yaqeen-connect" }, w);
   }
 })());

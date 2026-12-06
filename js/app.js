@@ -658,7 +658,7 @@
   // ── خريطة المادة: كل وحدة منطقة، وكل درس مستوى بنجوم، وفي آخر كل منطقة زعيم ──
   const ZONES = ["🌴", "🏜️", "🌊", "🏔️", "🌋", "🌌", "🏰", "🌳", "🛸"];
   // الإنجليزي العادي (كونكت، الوزارة) وتري توبس وRays (إنجليزي الأزهر) مواد منفصلة بامتحانات منفصلة، فاسم الامتحان بيقول ده أنهي واحد
-  const EXAM_NAME = { english: "امتحان الإنجليزي العادي (كونكت)", treetops: "امتحان تري توبس (الأزهر)", rays: "امتحان Rays of Wisdom (الأزهر)" };
+  const EXAM_NAME = { english: "امتحان الإنجليزي العادي (كتاب الوزارة)", connect: "امتحان كونكت بلس (المعاصر)",treetops: "امتحان تري توبس (الأزهر)", rays: "امتحان Rays of Wisdom (الأزهر)" };
   async function subjectMenu(kid, bankId) {
     const st = await settings();
     const bank = window.BANKS[bankId];
