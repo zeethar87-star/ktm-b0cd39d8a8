@@ -480,8 +480,8 @@ window.BANKS = window.BANKS || {};
           "🥪 sandwich • 🛏️ bed • 🌳 tree • 🐦 bird • 📺 TV",
           "اسمعي الكلمة وفكّري في صورتها.",
         ] } },
-    ],
-    questions,
+    ].concat((window.YQ_VOCAB || {}).skills || []), // كلمات كونكت بلس: data/yaqeen-english-vocab.js
+    questions: questions.concat((window.YQ_VOCAB || {}).questions || []),
     excluded: [
       { page: 14, reason: "«This is a ___» في نشاط 1: الصورة مش باينة في الصفحة، فالإجابة مش محددة." },
       { page: 12, reason: "eraser: مالهاش إيموجي، والمجلس قال الكلمة اللي مالهاش صورة من غير حقوق تطلع من النسخة الأولى." },
