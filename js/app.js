@@ -2217,6 +2217,29 @@
           dj.best < window.DecimalJourney.STATIONS.length && tries >= 2 ? ` — واقف في محطة «${window.DecimalJourney.STATIONS[dj.best].title}» بعد ${tries} محاولات، محتاج تقعد معاه فيها.` : "."));
       }
       if (ladderRows.length) needs.push(h("li", {}, h("b", {}, "🧗 آخر «اعرف مستواك»: "), h("ul", {}, ladderRows)));
+      // 7ب) القرآن والتجويد: التحفيظ لوحده والتجويد لوحده، بدقة كل درس (من محاولتين) وإيه اللي لسه ماجرّبهوش
+      {
+        const isTaj = (b, s) => /تجويد/.test(b.subject) || /^(fq-u2-|fq-s-exam)/.test(s.id) || /تجويد|المد|النون الساكنة/.test(s.name);
+        const rows = { tahfeez: [], tajweed: [] };
+        banks.filter((b) => b.kid === kid && /قرآن|تجويد/.test(b.subject)).forEach((b) => b.skills.forEach((s) => {
+          const l = at.filter((a) => qById[a.q] && qById[a.q].skill === s.id);
+          rows[isTaj(b, s) ? "tajweed" : "tahfeez"].push({ name: s.name, n: l.length, pct: l.length ? pctOf(l) : null });
+        }));
+        const part = (title, l) => {
+          if (!l.length) return null;
+          const done = l.filter((r) => r.n >= 2);
+          const weak = done.filter((r) => r.pct < 75).sort((x, y) => x.pct - y.pct).slice(0, 4);
+          const fresh = l.filter((r) => r.n < 2);
+          const all = l.reduce((m, r) => m + r.n, 0);
+          return h("li", {}, h("b", {}, title + ": "),
+            all ? `${done.length} من ${l.length} درس اتجرّب` : `لسه ماجرّبش أي درس (${l.length} درس)`,
+            weak.length ? ` — ضعيف في: ${weak.map((r) => `${r.name} (${r.pct}%)`).join("، ")}.` : (done.length ? " — مفيش ضعف واضح." : "."),
+            fresh.length && all ? ` لسه ماجرّبش: ${fresh.slice(0, 4).map((r) => r.name).join("، ")}${fresh.length > 4 ? "…" : ""}.` : "");
+        };
+        const q1 = part("📖 تحفيظ القرآن (الفرقان والشعراء والنمل والقصص)", rows.tahfeez);
+        const q2 = part("📿 التجويد", rows.tajweed);
+        if (q1 || q2) needs.push(h("li", {}, h("b", {}, "القرآن والتجويد: "), h("ul", {}, [q1, q2].filter(Boolean))));
+      }
       // 8) البوابة الذهبية: فين اتعطّل (فهم المطلوب ولا القاعدة ولا التنفيذ)، ولوحده ولا بمساعدة، واسترجع بعد يوم ولا لأ
       const goldRows = window.Gold ? banks.flatMap((b) => goldDefs(b.id)).filter((g) => (d.goldAttempts || []).some((a) => a.skill === g.skill)).map((g) => {
         const sm = window.Gold.summary((d.gold || {})[g.skill], d.goldAttempts.filter((a) => a.skill === g.skill));
