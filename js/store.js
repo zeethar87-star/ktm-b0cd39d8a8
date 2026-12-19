@@ -434,6 +434,15 @@
       if (cloudCfg) pullAll();
     },
     forceSync: () => { PROFILES.forEach((p) => dirty.add(p)); return flush(); },
+    // سجل الأجهزة من السحابة (مين رفع ومتى) للوحة بابا. من غير مفتاح سحابة أو لو النت وقع بيرجّع null
+    async cloudDevices() {
+      if (!cloudCfg) return null;
+      try {
+        const r = await fetchT(cloudCfg.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: cloudCfg.token, action: "devices" }) }, 8000);
+        const j = await r.json();
+        return j && j.ok ? Object.entries(j.devices || {}).map(([k, v]) => Object.assign({ profile: k.split(":")[1] }, v)) : null;
+      } catch (e) { return null; }
+    },
     // زرار «رفع التقدّم الحالي»: يرفع اللي على الجهاز للسحابة ويدمجه (الدمج بياخد الأكبر والأحدث ومابيمسحش حاجة)، وبعدها البيت بيسحبه من السحابة.
     // قبل الرفع بنحفظ نسخة احتياطية على الجهاز (uploadBackup) من غير تسجيلات الصوت التقيلة.
     async uploadNow() {

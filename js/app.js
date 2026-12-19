@@ -2104,6 +2104,11 @@
     const wrap = h("div", { class: "stack" });
     const pctOf = (l) => Math.round((l.filter((a) => a.correct).length / l.length) * 100);
     const median = (l) => { const s = l.slice().sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+    const whenOf = (t) => new Date(t).toLocaleString("ar-EG", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+    const agoOf = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "دلوقتي" : m < 60 ? `قبل ${m} دقيقة` : m < 1440 ? `قبل ${Math.round(m / 60)} ساعة` : `قبل ${Math.round(m / 1440)} يوم`; };
+    // سجل الأجهزة من السحابة (بيقول مين رفع ومتى). لو مفيش مفتاح سحابة أو النت وقع: null والسطر ده بيختفي
+    let cloudDev = null;
+    try { cloudDev = S.cloudDevices ? await S.cloudDevices() : null; } catch (e) { cloudDev = null; }
     for (const kid of KIDS) {
       const d = await kidData(kid);
       const at = d.attempts.filter((a) => !a.flagged);
@@ -2186,8 +2191,16 @@
       const prPanel = window.ProgressRings
         ? window.ProgressRings.renderParentPanel(window.ProgressRings.compute(kid, banks, d), st.names[kid])
         : null;
+      // آخر تحديث لبيانات الولد (10 ديسمبر، طلب بابا): آخر محاولة اتسجلت + آخر رفع وصل السحابة من أي جهاز
+      const lastT = d.attempts.reduce((m, a) => Math.max(m, a.t || 0), 0);
+      const cloudAt = (cloudDev || []).filter((x) => x.profile === kid).reduce((m, x) => Math.max(m, x.at || 0), 0);
+      const fresh = h("div", { class: "card", style: "background:#f0f9ff" },
+        h("div", {}, "🕒 آخر نشاط اتسجّل: ", h("b", {}, lastT ? `${whenOf(lastT)} (${agoOf(lastT)})` : "لسه ماحصلش نشاط")),
+        cloudDev === null ? null : h("div", {}, "☁️ آخر رفع وصل السحابة: ", h("b", {}, cloudAt ? `${whenOf(cloudAt)} (${agoOf(cloudAt)})` : "ماوصلش حاجة")),
+        lastT && Date.now() - lastT > 36 * 3600000 ? h("div", { style: "color:#b45309" }, "⚠️ بقاله أكتر من يوم ونص من غير نشاط. لو بيذاكر، اضغط «⬆️ رفع التقدّم الحالي» من موبايله.") : null);
       wrap.append(h("div", { class: "card stack" },
         h("h2", {}, `${AVATAR[kid]} ${st.names[kid]}`),
+        fresh,
         prPanel,
         h("p", { class: "muted" }, at.length ? `كل الإجابات: ${at.length} (${pctOf(at)}% صح). آخر 7 أيام: ${last7.length} إجابة${last7.length ? ` (${pctOf(last7)}% صح)` : ""}.` : "لسه مافيش إجابات."),
         usageBox(kid, d, banks, await screenOf(kid), st.phone.goalMin[kid]),
