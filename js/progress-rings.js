@@ -72,7 +72,11 @@
 
       const pct = Math.min(100, Math.round((scoreSum / n) * 100));
       const closed = closedSkills === skills.length && skills.length > 0;
+      // الدروس اللي لسه ناقصة عشان المادة تقفل 100%
+      const missing = skillScores.filter((x) => x.bankId === b.id && !x.mastered)
+        .map((x) => ({ name: x.name, stars: x.starCount }));
       subjects.push({
+        missing,
         id: b.id,
         subject: b.subject,
         icon: b.icon || "📘",
@@ -194,15 +198,25 @@
     for (const s of summary.subjects) {
       const card = el(onClickBank ? "button" : "div", {
         class: "pr-mini" + (s.closed ? " closed" : ""),
-        title: s.closed ? `${s.subject}: قفّلها 100%!` : `${s.subject}: خلّص ${s.pct}% وفاضل ${s.remainingPct}%`,
+        title: s.closed ? `${s.subject}: قفّلها 100%!` : `${s.subject}: خلّص ${s.pct}% وفاضل ${s.remainingPct}%` + ((s.missing || []).length ? ` — ناقص: ${s.missing.map((m) => m.name).join("، ")}` : ""),
         onclick: onClickBank ? (e) => { e.stopPropagation(); onClickBank(s.id); } : null,
       },
       createSvgRing(s.pct, 52, 6),
       el("span", { class: "pr-mini-name" }, `${s.icon} ${s.subject}`),
-      el("span", { class: "pr-mini-sub" }, s.closed ? "قفّلها ✓" : `فاضل ${s.remainingPct}%`));
+      el("span", { class: "pr-mini-sub" }, s.closed ? "قفّلها ✓" : `فاضل ${s.remainingPct}%`),
+      s.closed ? null : el("span", { class: "pr-siren", "aria-hidden": "true" }, "🚨"));
       grid.append(card);
     }
-    return grid;
+    const wrap = el("div", {}, grid);
+    // قرّب يقفل (85% وفوق): إنذار بوليس أحمر/أزرق بيقول إيه الدروس اللي ناقصة بالاسم
+    const near = summary.subjects.filter((s) => !s.closed && s.pct >= 85 && (s.missing || []).length);
+    for (const s of near) {
+      wrap.append(el("div", { class: "pr-alarm", role: "alert" },
+        el("b", {}, `🚨 ${s.icon} ${s.subject}: فاضل ${s.remainingPct}% وتقفل 100%`),
+        el("ul", {}, s.missing.slice(0, 6).map((m) => el("li", {}, `${m.name} — ${m.stars}/3 ⭐`))),
+        el("span", { class: "muted", style: "font-size:13px" }, "افتح المادة والعب الدروس دي لحد ما تاخد 3 نجوم.")));
+    }
+    return wrap;
   }
 
   // اللوحة الكاملة في تقرير بابا

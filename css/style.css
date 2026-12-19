@@ -509,3 +509,12 @@ body.lang-en .tr-line, body.lang-en .tr-lesson { display: none; }
   .ld-cell { width: 26px; height: 32px; }
   .ld-div-spacer, .ld-divisor, .ld-op { min-width: 44px; padding-right: 6px; }
 }
+
+/* إنذار «ناقص كام درس عشان تقفل 100%»: لمبة بوليس أحمر/أزرق */
+.pr-mini { position: relative; }
+.pr-siren { position: absolute; top: -4px; inset-inline-end: -2px; font-size: 14px; animation: pr-police .7s steps(1) infinite; border-radius: 50%; }
+@keyframes pr-police { 0% { filter: drop-shadow(0 0 5px #ef4444) hue-rotate(0deg); } 50% { filter: drop-shadow(0 0 5px #3b82f6) hue-rotate(200deg); } }
+.pr-alarm { margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 3px solid #ef4444; background: color-mix(in srgb, #ef4444 8%, var(--card)); text-align: start; animation: pr-border .7s steps(1) infinite; }
+.pr-alarm ul { margin: 6px 0; padding-inline-start: 20px; }
+@keyframes pr-border { 0% { border-color: #ef4444; } 50% { border-color: #3b82f6; } }
+@media (prefers-reduced-motion: reduce) { .pr-siren, .pr-alarm { animation: none; } }
