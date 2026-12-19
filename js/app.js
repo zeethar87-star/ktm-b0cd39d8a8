@@ -193,6 +193,9 @@
     return words.length ? h("span", {}, btn, " ", h("button", { class: "btn small glow", onclick: () => wordsPlay(bank.kid, bankId, words, "learn") }, `🎬 كلمات (${words.length})`)) : btn;
   }
 
+  // 19 ديسمبر (طلب بابا): أسلم مايظهرلوش زرار «💡 تلميح» تحت أي سؤال، عشان مايعرفش الإجابة بيه
+  const NO_HINT_KIDS = ["aslam"];
+  const noHints = (kid) => NO_HINT_KIDS.includes(kid);
   // بابا قرر 28 أكتوبر: مفيش حد يومي، الوحوش مابتنامش (الوقت لسه بيتحسب في لوحة بابا). false يرجّع الحد من الإعدادات
   const NO_SLEEP = true;
   const dailyLimit = (st, kid) => (NO_SLEEP ? Infinity : (st.limitMin[kid] + (st.examMode ? 5 : 0)) * 60);
@@ -666,7 +669,8 @@
     const d = await kidData(kid);
     const stars = d.stars || {};
     const bosses = d.bosses || {};
-    const last = (d.exams || []).filter((x) => x.bank === bankId && !x.skill).slice(-1)[0];
+    const last = (d.exams || []).filter((x) => x.bank === bankId && !x.skill && !x.weak).slice(-1)[0];
+    const lastWeak = (d.exams || []).filter((x) => x.bank === bankId && x.weak).slice(-1)[0];
     const due = bank.skills.filter((s) => d.states[s.id] && E.isDue(d.states[s.id], today())).length;
     const units = [...new Set(bank.skills.map((s) => s.unit || ""))];
     const dir = bank.lang === "en" ? "ltr" : "rtl";
@@ -678,6 +682,8 @@
       h("div", { class: "row", style: "justify-content:center" },
         h("button", { class: "btn" + (due ? " glow" : " ghost"), onclick: () => play(kid, bankId) }, `👾 وحوش المراجعة${due ? ` (${due})` : ""}`),
         h("button", { class: "btn ghost", onclick: () => exam(kid, bankId) }, `🏆 ${EXAM_NAME[bankId.split("-")[1]] || "الامتحان الكبير"}${last ? ` — آخر مرة ${last.score}/${last.total}` : ""}`),
+        kid === "aslam" ? h("button", { class: "btn glow", onclick: () => exam(kid, bankId, { weak: true }) },
+          `🎯 امتحان نقاط الضعف${lastWeak ? ` — آخر مرة ${lastWeak.score}/${lastWeak.total}` : ""}`) : null,
         h("button", { class: "btn ghost", onclick: () => ladder(kid, bankId) }, "🧗 اعرف مستواك"),
         h("button", { class: "btn ghost", onclick: () => memeLibrary(kid, () => subjectMenu(kid, bankId)) }, "🎬 ميمزي"),
         window.WordShow && window.WordShow.forBank(kid, bankId).length ? h("button", { class: "btn glow", onclick: () => wordsMenu(kid, bankId) },
@@ -895,7 +901,7 @@
       dd.bankSeconds = dd.bankSeconds || {};
       dd.bankSeconds[day] = Object.assign({}, dd.bankSeconds[day], { [bankId]: ((dd.bankSeconds[day] || {})[bankId] || 0) + sec });
     };
-    window.Gold.play({ h, render, sfx, speak: speakText, def, day: today(), state: (d.gold || {})[skill],
+    window.Gold.play({ h, render, sfx, speak: speakText, def, day: today(), state: (d.gold || {})[skill], noHints: noHints(kid),
       react: (ok, slot) => showReaction(rx.react({ event: ok ? "ANSWER_CORRECT" : "ANSWER_WRONG", ku: skill, response_ms: 5000, guessable: false }), slot),
       onAttempt: async (a) => { d.goldAttempts = (d.goldAttempts || []).concat(a); spend(d); await saveKid(kid, d); },
       onState: async (st) => { d.gold = Object.assign({}, d.gold, { [skill]: st }); spend(d); await saveKid(kid, d); },
@@ -1201,6 +1207,22 @@
 
   // الامتحان التجريبي: أسئلة من كل الدروس من غير تصحيح وسط الامتحان، والنتيجة والأخطاء في الآخر.
   // الغلط بيولّد وحوش عادي، فيرجع في التدريب لحد ما يتقفل. مابيتقفلش بحد الوقت اليومي (بيتحسب بس).
+  // دروس نقاط الضعف في مادة: دقة أقل من 75% (بعد محاولتين على الأقل) أو وحش مستحق. من غير بيانات: الدروس اللي لسه ماتقاسش
+  function weakSkillIds(bank, d) {
+    const ids = new Set();
+    const bySkill = {};
+    const qSkill = {};
+    bank.questions.forEach((q) => { qSkill[q.id] = q.skill; });
+    (d.attempts || []).filter((a) => !a.flagged && qSkill[a.q]).forEach((a) => { (bySkill[qSkill[a.q]] = bySkill[qSkill[a.q]] || []).push(a); });
+    bank.skills.forEach((s) => {
+      const l = bySkill[s.id] || [];
+      const acc = l.length ? l.filter((a) => a.correct).length / l.length : null;
+      if ((acc !== null && l.length >= 2 && acc < 0.75) || (d.states[s.id] && E.isDue(d.states[s.id], today()))) ids.add(s.id);
+    });
+    if (ids.size < 2) bank.skills.filter((s) => !(bySkill[s.id] || []).length).slice(0, 4).forEach((s) => ids.add(s.id));
+    if (!ids.size) bank.skills.forEach((s) => ids.add(s.id)); // كله قوي: امتحان عادي على كل الدروس
+    return ids;
+  }
   async function exam(kid, bankId, opts = {}) {
     const st = await settings();
     const bank = window.BANKS[bankId];
@@ -1210,8 +1232,11 @@
     const day = today();
     const recorded = await recordings();
     const hasEnglishVoice = await englishVoiceReady();
+    // امتحان نقاط الضعف (19 ديسمبر، طلب بابا لأسلم): أسئلة من الدروس اللي دقته فيها أقل من 75% أو وحشها مستنيه، ولو مفيش فمن الدروس اللي لسه ماتقاسش
+    const weakIds = opts.weak ? weakSkillIds(bank, d) : null;
     const pool = bank.questions.map((q) => effective(q, rv)).filter((q) => statusOf(q, rv) === "approved"
-      && window.Session.playable(q, { hasEnglishVoice, recorded, files: window.WORD_VOICES }) && (!opts.skill || q.skill === opts.skill));
+      && window.Session.playable(q, { hasEnglishVoice, recorded, files: window.WORD_VOICES }) && (!opts.skill || q.skill === opts.skill)
+      && (!weakIds || weakIds.has(q.skill)));
     const back = () => (opts.skill ? lessons(kid, bankId) : subjectMenu(kid, bankId));
     if (!pool.length) return render(h("div", { class: "card stack" }, h("h2", {}, "مفيش أسئلة جاهزة للامتحان ده لسه"), h("button", { class: "btn", onclick: back }, "رجوع")));
     // نوزّع على المهارات بالتبادل عشان الامتحان يغطي كل الدروس، والمستوى بيبدأ متوسط ويعلى مع الصح
@@ -1275,7 +1300,7 @@
       const score = answers.filter((a) => a.correct).length;
       const spent = Math.round((Date.now() - start) / 1000);
       d.seconds[day] = (d.seconds[day] || 0) + spent;
-      d.exams.push({ t: Date.now(), day, bank: bankId, skill: opts.skill || null, score, total: answers.length, seconds: spent,
+      d.exams.push({ t: Date.now(), day, bank: bankId, skill: opts.skill || null, weak: !!opts.weak, score, total: answers.length, seconds: spent,
         wrong: answers.filter((a) => !a.correct).map((a) => a.q.id) });
       await saveKid(kid, d);
       const pct = Math.round((score / answers.length) * 100);
@@ -1532,7 +1557,7 @@
       const tools = h("div", { class: "tools" },
         q.say ? h("button", { class: "btn small", onclick: () => sayWord(q) }, "🔊 اسمعي تاني")
           : bank.lang === "ar" ? h("button", { class: "btn ghost small", onclick: () => speak(q.prompt) }, "🔊 اسمع السؤال") : null,
-        h("button", { class: "btn ghost small", onclick: (ev) => {
+        noHints(kid) ? null : h("button", { class: "btn ghost small", onclick: (ev) => {
           hinted = true; ev.currentTarget.disabled = true;
           const slot = h("div", { class: "reaction-slot" });
           feedback.replaceChildren(h("div", { class: "feedback", dir: lang }, "💡 ", q.explain), slot);
@@ -1840,7 +1865,7 @@
 
       // التلميح بيظهر بعد غلطتين ورا بعض بس (البرومبت)، وبيقول القاعدة وصفحة الكتاب مش الإجابة
       const tools = h("div", { class: "tools" },
-        consecutiveWrong >= 2 ? h("button", { class: "btn ghost small", onclick: (ev) => {
+        consecutiveWrong >= 2 && !noHints(kid) ? h("button", { class: "btn ghost small", onclick: (ev) => {
           hinted = true; ev.currentTarget.disabled = true;
           feedback.replaceChildren(h("div", { class: "feedback stack" }, h("div", { dir: "ltr" }, "💡 ", skillOf(q.skill).ku),
             pageButton(bankId, q.pageBook, q.page, "صفحة الكتاب")));
@@ -1902,14 +1927,44 @@
   }
 
   // ── لوحة الأب ──
+  const PARENT_PIN_HASH = "2c7f1d19418dab1b719b365bc28853dc98e4bc2acd197becf7bf92fc5e5b3d62";
+  // SHA-256 صغيرة بدون crypto.subtle (مش موجودة على http جوه الشبكة)
+  function sha256Hex(msg) {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const bytes = Array.from(new TextEncoder().encode(msg));
+    const bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 255);
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const rot = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < bytes.length; o += 64) {
+      const w = new Array(64);
+      for (let i = 0; i < 16; i++) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+      for (let i = 16; i < 64; i++) {
+        const s0 = rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d2, e, f, g, hh] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (hh + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        hh = g; g = f; f = e; e = (d2 + t1) | 0; d2 = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d2, e, f, g, hh].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+    }
+    return H.map((v) => (v >>> 0).toString(16).padStart(8, "0")).join("");
+  }
   async function parentGate() {
     const st = await settings();
     const input = h("input", { type: "password", inputmode: "numeric", "aria-label": "الرقم السري" });
     const err = h("p", { class: "muted" });
-    const go = () => (input.value === st.pin ? parent("report") : (err.textContent = "الرقم غلط"));
+    // 19 ديسمبر (طلب بابا): رقم واحد على كل الأجهزة. بصمته جوه الكود (مش الرقم نفسه)، ولو اتغيّر رقم محلي من الإعدادات بيشتغل كمان على الجهاز ده.
+    const go = () => ((sha256Hex("ktm|" + input.value.trim()) === PARENT_PIN_HASH || (st.pin !== "1234" && input.value === st.pin)) ? parent("report") : (err.textContent = "الرقم غلط"));
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     render(h("div", { class: "card stack" }, h("h2", {}, "🔒 لوحة بابا"),
-      h("p", { class: "muted" }, "قفل بسيط عشان محدش يعدّل بالغلط، مش حماية حقيقية. الرقم الأول 1234، وغيّره من الإعدادات."),
+      h("p", { class: "muted" }, "قفل بسيط عشان محدش يعدّل بالغلط، مش حماية حقيقية. نفس الرقم على كل الأجهزة."),
       input, err, h("div", { class: "row" }, h("button", { class: "btn", onclick: go }, "دخول"), h("button", { class: "btn ghost", onclick: home }, "رجوع"))));
     input.focus();
   }
@@ -2314,7 +2369,7 @@
   async function settingsTab() {
     const st = await settings();
     const f = {
-      pin: h("input", { type: "text", value: st.pin, inputmode: "numeric" }),
+      pin: h("input", { type: "text", value: st.pin !== "1234" ? st.pin : "", placeholder: "سيبه فاضي: الرقم الموحد على كل الأجهزة", inputmode: "numeric" }),
       nameY: h("input", { type: "text", value: st.names.yaqeen }), nameA: h("input", { type: "text", value: st.names.aslam }),
       limY: h("input", { type: "number", min: 5, max: 60, value: st.limitMin.yaqeen }), limA: h("input", { type: "number", min: 5, max: 60, value: st.limitMin.aslam }),
       exam: h("input", { type: "checkbox", checked: st.examMode }),

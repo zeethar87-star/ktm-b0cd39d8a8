@@ -257,12 +257,12 @@
     }
     function toolsRow(it, ask, getDone, setDone, hint, idea) {
       return h("div", { class: "row", style: "justify-content:center" },
-          (it.hints || []).length ? h("button", { class: "btn ghost small", onclick: (e) => {
+          (it.hints || []).length && !opts.noHints ? h("button", { class: "btn ghost small", onclick: (e) => {
             if (getDone()) return;
             hint();
             if (e.currentTarget.dataset.last === "1") e.currentTarget.disabled = true;
           } }, "💡 تلميح") : null,
-          idea ? h("button", { class: "btn ghost small", onclick: () => { if (getDone()) return; setDone();
+          idea && !opts.noHints ? h("button", { class: "btn ghost small", onclick: () => { if (getDone()) return; setDone();
             record(it, it.role, ask, IDEA, false, 0, false); guided(it, "طلب الشرح"); } }, "🔎 ورّيني الفكرة") : null);
     }
 
