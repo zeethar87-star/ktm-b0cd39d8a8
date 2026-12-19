@@ -2157,6 +2157,10 @@
   async function reportTab() {
     const st = await settings();
     const wrap = h("div", { class: "stack" });
+    // جهاز من غير مفتاح مزامنة مش هيشوف تقدّم الولدين: زرار يلصق الرابط الطويل مرة واحدة ويسحب كل حاجة من السحابة
+    if (S.noSync) wrap.append(h("div", { class: "card", style: "border:2px solid #f59e0b" },
+      h("p", {}, "⚠️ الموبايل ده مش متوصّل بالسحابة، عشان كده مش شايف تقدّم أسلم ويقين."),
+      h("button", { class: "btn big", style: "width:100%", onclick: () => askLink() }, "🔗 الصق الرابط الطويل مرة واحدة")));
     const pctOf = (l) => Math.round((l.filter((a) => a.correct).length / l.length) * 100);
     const median = (l) => { const s = l.slice().sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
     const whenOf = (t) => new Date(t).toLocaleString("ar-EG", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
