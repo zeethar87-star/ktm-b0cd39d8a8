@@ -661,6 +661,7 @@
   // ── خريطة المادة: كل وحدة منطقة، وكل درس مستوى بنجوم، وفي آخر كل منطقة زعيم ──
   const ZONES = ["🌴", "🏜️", "🌊", "🏔️", "🌋", "🌌", "🏰", "🌳", "🛸"];
   // الإنجليزي العادي (كونكت، الوزارة) وتري توبس وRays (إنجليزي الأزهر) مواد منفصلة بامتحانات منفصلة، فاسم الامتحان بيقول ده أنهي واحد
+  const MONSTER_SAMPLE_SKILL = "ss5-sample"; // درس النموذج الاسترشادي اللي بيدخل «وحش الوحوش» دايمًا
   const REAL_EXAM_BANKS = ["aslam-social"]; // المواد اللي فيها امتحان آخر السنة وعلى الوقت (بتتوسّع بإضافة اسم البنك)
   const EXAM_NAME = { english: "امتحان الإنجليزي العادي (كتاب الوزارة)", connect: "امتحان كونكت بلس (المعاصر)",treetops: "امتحان تري توبس (الأزهر)", rays: "امتحان Rays of Wisdom (الأزهر)" };
   async function subjectMenu(kid, bankId) {
@@ -691,6 +692,8 @@
           `🏁 امتحان آخر السنة (45 دقيقة)${lastReal("final") ? ` — آخر مرة ${lastReal("final").score}/${lastReal("final").total}` : ""}`) : null,
         realOn ? h("button", { class: "btn btn-timed", onclick: () => realExam(kid, bankId, { mode: "timed", n: 20, minutes: 10, title: "⏱️ امتحان على الوقت" }) },
           `⏱️ امتحان على الوقت (10 دقايق)${lastReal("timed") ? ` — آخر مرة ${lastReal("timed").score}/${lastReal("timed").total}` : ""}`) : null,
+        realOn ? h("button", { class: "btn btn-monster", onclick: () => realExam(kid, bankId, { mode: "monster", n: 100, minutes: 75, title: "👹 وحش الوحوش" }) },
+          `👹 وحش الوحوش — كل أخطائك + نموذج الامتحان${lastReal("monster") ? ` (آخر مرة ${lastReal("monster").score}/${lastReal("monster").total})` : ""}`) : null,
         h("button", { class: "btn ghost", onclick: () => ladder(kid, bankId) }, "🧗 اعرف مستواك"),
         h("button", { class: "btn ghost", onclick: () => memeLibrary(kid, () => subjectMenu(kid, bankId)) }, "🎬 ميمزي"),
         window.WordShow && window.WordShow.forBank(kid, bankId).length ? h("button", { class: "btn glow", onclick: () => wordsMenu(kid, bankId) },
@@ -1347,6 +1350,14 @@
     const dir = bank.lang === "en" ? "ltr" : "rtl";
     const pool = bank.questions.map((q) => effective(q, rv)).filter((q) => statusOf(q, rv) === "approved" && !q.wp
       && window.Session.playable(q, { hasEnglishVoice, recorded, files: window.WORD_VOICES }));
+    // «وحش الوحوش»: كل سؤال أسلم غلط فيه قبل كده (من سجل المحاولات) + أسئلة النموذج الاسترشادي، الغلطان دلوقتي الأول
+    if (opts.mode === "monster") {
+      const wrongCount = {}, lastOk = {};
+      (d.attempts || []).forEach((a) => { if (a.bank !== bankId || !a.q) return; lastOk[a.q] = a.correct !== false; if (a.correct === false) wrongCount[a.q] = (wrongCount[a.q] || 0) + 1; });
+      const mine = pool.filter((q) => wrongCount[q.id] || q.skill === MONSTER_SAMPLE_SKILL);
+      mine.sort((a, b) => (Number(lastOk[a.id] !== false) - Number(lastOk[b.id] !== false)) || ((wrongCount[b.id] || 0) - (wrongCount[a.id] || 0)));
+      pool.length = 0; mine.forEach((q) => pool.push(q));
+    }
     const n = Math.min(opts.n || 30, pool.length);
     if (n < 5) return render(h("div", { class: "card stack" }, h("h2", {}, "أسئلة المادة دي قليلة على الامتحان ده"), h("button", { class: "btn", onclick: back }, "رجوع")));
     const order = Object.fromEntries(bank.skills.map((s, k) => [s.id, k]));
@@ -1356,7 +1367,8 @@
     shuffle(pool).forEach((q) => { (bySkill[q.skill] = bySkill[q.skill] || []).push(q); });
     const lists = bank.skills.map((s) => bySkill[s.id] || []).filter((l) => l.length);
     const chosen = [];
-    for (let r = 0; chosen.length < n; r++) {
+    if (opts.mode === "monster") pool.slice(0, n).forEach((q) => chosen.push(q));
+    else for (let r = 0; chosen.length < n; r++) {
       let any = false;
       for (const l of lists) { if (l[r]) { any = true; chosen.push(l[r]); if (chosen.length >= n) break; } }
       if (!any) break;

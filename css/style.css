@@ -522,3 +522,5 @@ body.lang-en .tr-line, body.lang-en .tr-lesson { display: none; }
 .btn.btn-final { background: linear-gradient(135deg, #f59e0b, #dc2626); color: #fff; border: 0; font-weight: 800; box-shadow: 0 4px 14px rgba(220,38,38,.35); }
 .btn.btn-timed { background: linear-gradient(135deg, #06b6d4, #2563eb); color: #fff; border: 0; font-weight: 800; box-shadow: 0 4px 14px rgba(37,99,235,.35); }
 .btn.btn-final:hover, .btn.btn-timed:hover { filter: brightness(1.08); }
+.btn.btn-monster{background:linear-gradient(135deg,#7c3aed,#111827);color:#fff;font-weight:800;border:2px solid #a78bfa;box-shadow:0 3px 10px rgba(124,58,237,.45);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.btn.btn-monster:hover{filter:brightness(1.15)}
