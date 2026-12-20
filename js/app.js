@@ -661,6 +661,7 @@
   // ── خريطة المادة: كل وحدة منطقة، وكل درس مستوى بنجوم، وفي آخر كل منطقة زعيم ──
   const ZONES = ["🌴", "🏜️", "🌊", "🏔️", "🌋", "🌌", "🏰", "🌳", "🛸"];
   // الإنجليزي العادي (كونكت، الوزارة) وتري توبس وRays (إنجليزي الأزهر) مواد منفصلة بامتحانات منفصلة، فاسم الامتحان بيقول ده أنهي واحد
+  const REAL_EXAM_BANKS = ["aslam-social"]; // المواد اللي فيها امتحان آخر السنة وعلى الوقت (بتتوسّع بإضافة اسم البنك)
   const EXAM_NAME = { english: "امتحان الإنجليزي العادي (كتاب الوزارة)", connect: "امتحان كونكت بلس (المعاصر)",treetops: "امتحان تري توبس (الأزهر)", rays: "امتحان Rays of Wisdom (الأزهر)" };
   async function subjectMenu(kid, bankId) {
     const st = await settings();
@@ -669,7 +670,9 @@
     const d = await kidData(kid);
     const stars = d.stars || {};
     const bosses = d.bosses || {};
-    const last = (d.exams || []).filter((x) => x.bank === bankId && !x.skill && !x.weak).slice(-1)[0];
+    const last = (d.exams || []).filter((x) => x.bank === bankId && !x.skill && !x.weak && !x.real).slice(-1)[0];
+    const lastReal = (m) => (d.exams || []).filter((x) => x.bank === bankId && x.real === m).slice(-1)[0];
+    const realOn = kid === "aslam" && REAL_EXAM_BANKS.includes(bankId);
     const lastWeak = (d.exams || []).filter((x) => x.bank === bankId && x.weak).slice(-1)[0];
     const due = bank.skills.filter((s) => d.states[s.id] && E.isDue(d.states[s.id], today())).length;
     const units = [...new Set(bank.skills.map((s) => s.unit || ""))];
@@ -684,6 +687,10 @@
         h("button", { class: "btn ghost", onclick: () => exam(kid, bankId) }, `🏆 ${EXAM_NAME[bankId.split("-")[1]] || "الامتحان الكبير"}${last ? ` — آخر مرة ${last.score}/${last.total}` : ""}`),
         kid === "aslam" ? h("button", { class: "btn glow", onclick: () => exam(kid, bankId, { weak: true }) },
           `🎯 امتحان نقاط الضعف${lastWeak ? ` — آخر مرة ${lastWeak.score}/${lastWeak.total}` : ""}`) : null,
+        realOn ? h("button", { class: "btn glow", onclick: () => realExam(kid, bankId, { mode: "final", n: 40, minutes: 45, title: "🏁 امتحان آخر السنة" }) },
+          `🏁 امتحان آخر السنة (45 دقيقة)${lastReal("final") ? ` — آخر مرة ${lastReal("final").score}/${lastReal("final").total}` : ""}`) : null,
+        realOn ? h("button", { class: "btn glow", onclick: () => realExam(kid, bankId, { mode: "timed", n: 20, minutes: 10, title: "⏱️ امتحان على الوقت" }) },
+          `⏱️ امتحان على الوقت (10 دقايق)${lastReal("timed") ? ` — آخر مرة ${lastReal("timed").score}/${lastReal("timed").total}` : ""}`) : null,
         h("button", { class: "btn ghost", onclick: () => ladder(kid, bankId) }, "🧗 اعرف مستواك"),
         h("button", { class: "btn ghost", onclick: () => memeLibrary(kid, () => subjectMenu(kid, bankId)) }, "🎬 ميمزي"),
         window.WordShow && window.WordShow.forBank(kid, bankId).length ? h("button", { class: "btn glow", onclick: () => wordsMenu(kid, bankId) },
@@ -938,7 +945,7 @@
       await saveKid(kid, dd);
     };
     const rxEp = reactionSession(bankId, kid);
-    window.Episodes.play(ep, { h, render, sfx, answerArea, bank: window.BANKS[bankId], meme: (ev, slot) => showReaction(rxEp.react(ev), slot),
+    window.Episodes.play(ep, { h, render, sfx, answerArea, sayWord, bank: window.BANKS[bankId], meme: (ev, slot) => showReaction(rxEp.react(ev), slot),
       onExit: async () => { await save(false); subjectMenu(kid, bankId); },
       onDone: async () => {
         await save(true);
@@ -1324,6 +1331,154 @@
       showReaction(rx.react(pct >= 70 ? { event: "ANSWER_CORRECT", boss_cleared: true } : { event: "HINT" }), document.getElementById("exam-end"));
     }
     ask(0);
+  }
+
+  // امتحانات حقيقية (20 ديسمبر، طلب بابا لدراسات أسلم): «آخر السنة» و«على الوقت».
+  // تايمر بيعدّ تنازلي، تخطّي، علامة 🔖 للمراجعة، والإجابة بتتحفظ وتتغيّر، ومفيش تصحيح غير بعد التسليم زي الورقة بالظبط.
+  async function realExam(kid, bankId, opts = {}) {
+    const bank = window.BANKS[bankId];
+    const rv = await reviews();
+    const d = await kidData(kid);
+    d.exams = d.exams || [];
+    const day = today();
+    const recorded = await recordings();
+    const hasEnglishVoice = await englishVoiceReady();
+    const back = () => subjectMenu(kid, bankId);
+    const dir = bank.lang === "en" ? "ltr" : "rtl";
+    const pool = bank.questions.map((q) => effective(q, rv)).filter((q) => statusOf(q, rv) === "approved" && !q.wp
+      && window.Session.playable(q, { hasEnglishVoice, recorded, files: window.WORD_VOICES }));
+    const n = Math.min(opts.n || 30, pool.length);
+    if (n < 5) return render(h("div", { class: "card stack" }, h("h2", {}, "أسئلة المادة دي قليلة على الامتحان ده"), h("button", { class: "btn", onclick: back }, "رجوع")));
+    const order = Object.fromEntries(bank.skills.map((s, k) => [s.id, k]));
+    const unitOf = Object.fromEntries(bank.skills.map((s) => [s.id, s.unit || ""]));
+    // توزيع بالتبادل على كل الدروس عشان الامتحان يغطي المنهج كله
+    const bySkill = {};
+    shuffle(pool).forEach((q) => { (bySkill[q.skill] = bySkill[q.skill] || []).push(q); });
+    const lists = bank.skills.map((s) => bySkill[s.id] || []).filter((l) => l.length);
+    const chosen = [];
+    for (let r = 0; chosen.length < n; r++) {
+      let any = false;
+      for (const l of lists) { if (l[r]) { any = true; chosen.push(l[r]); if (chosen.length >= n) break; } }
+      if (!any) break;
+    }
+    const sorted = opts.mode === "final" ? chosen.sort((a, b) => order[a.skill] - order[b.skill]) : shuffle(chosen);
+    const items = sorted.map((q) => ({ q, ans: null, skipped: false, marked: false }));
+    const total = (opts.minutes || 45) * 60;
+    const startAt = Date.now();
+    let finished = false;
+    let cur = 0;
+    const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    const left = () => Math.max(0, total - Math.round((Date.now() - startAt) / 1000));
+    const tick = setInterval(() => {
+      const live = document.getElementById("rx-live");
+      if (finished || !live) { clearInterval(tick); return; }
+      const l = left();
+      const el = document.getElementById("rx-time");
+      if (el) { el.textContent = `⏱️ ${fmt(l)}`; el.style.color = l <= 60 ? "#dc2626" : ""; }
+      if (l <= 0) { clearInterval(tick); submit(true); }
+    }, 1000);
+    const state = (it) => (it.ans !== null ? "ans" : it.skipped ? "skip" : "none");
+    const topbar = (extra) => h("div", { class: "topbar", id: "rx-live" },
+      h("span", {}, opts.title), extra || null, h("span", { id: "rx-time", style: "font-weight:800" }, `⏱️ ${fmt(left())}`));
+
+    function navigator(active) {
+      const bg = { ans: "#d1fae5", skip: "#fecaca", none: "#f3f4f6" };
+      return h("div", { class: "row", style: "justify-content:center;gap:4px;flex-wrap:wrap" }, items.map((it, i) =>
+        h("button", { class: "btn small ghost", title: it.marked ? "عليه علامة مراجعة" : "",
+          style: `min-width:38px;padding:4px 6px;background:${bg[state(it)]};${i === active ? "outline:3px solid #6c4ce0;" : ""}`,
+          onclick: () => draw(i) }, `${it.marked ? "🔖" : ""}${i + 1}`)));
+    }
+
+    function draw(i) {
+      if (finished) return;
+      cur = i;
+      const it = items[i];
+      const q = it.q;
+      const pick = (v) => { it.ans = String(v); it.skipped = false; draw(i); };
+      let body;
+      if (q.form === "mcq") {
+        body = h("div", { class: "choices" }, q.choices.map((c) => {
+          const v = choiceValue(c);
+          return h("button", { class: "choice" + (typeof c === "string" ? "" : " pic"), dir,
+            style: it.ans === String(v) ? "outline:4px solid #6c4ce0;background:#ede9fe" : "", onclick: () => pick(v) }, typeof c === "string" ? c : choiceVisual(c));
+        }));
+      } else if (q.tiles) {
+        body = h("div", { class: "tiles" }, q.tiles.map((t) => h("button", { class: "tile", style: it.ans === String(t) ? "outline:4px solid #6c4ce0;background:#ede9fe" : "", onclick: () => pick(t) }, t)));
+      } else {
+        const input = h("input", { class: "answer-input", dir: "auto", autocomplete: "off", "aria-label": "الإجابة", value: it.ans || "" });
+        const save = () => { if (input.value.trim()) pick(input.value); };
+        input.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+        body = h("div", { class: "row", style: "justify-content:center" }, input, h("button", { class: "btn", onclick: save }, "💾 احفظ الإجابة"));
+      }
+      const next = () => { if (i < items.length - 1) draw(i + 1); else review(); };
+      render(topbar(h("span", { class: "muted" }, `سؤال ${i + 1} من ${items.length}`)),
+        h("div", { class: "card stack" }, navigator(i),
+          q.picture ? h("div", { class: "picture", "aria-hidden": "true" }, q.picture) : null,
+          h("div", { class: "prompt", dir }, q.prompt), body,
+          it.ans !== null ? h("div", { class: "muted", style: "text-align:center" }, "✅ إجابتك اتحفظت، تقدر تغيّرها لحد التسليم") : null,
+          h("div", { class: "row", style: "justify-content:center" },
+            i > 0 ? h("button", { class: "btn ghost", onclick: () => draw(i - 1) }, "◀ اللي قبله") : null,
+            h("button", { class: "btn ghost", onclick: () => { if (it.ans === null) it.skipped = true; next(); } }, it.ans === null ? "⏭ تخطّي" : "التالي ▶"),
+            h("button", { class: "btn ghost", onclick: () => { it.marked = !it.marked; draw(i); } }, it.marked ? "🔖 شيل العلامة" : "🔖 علّم للمراجعة")),
+          h("button", { class: "btn", style: "width:100%", onclick: review }, "✅ خلّصت، راجع وسلّم")));
+    }
+
+    function review() {
+      if (finished) return;
+      const none = items.filter((it) => it.ans === null).length;
+      const marked = items.filter((it) => it.marked).length;
+      render(topbar(),
+        h("div", { class: "card stack", style: "text-align:center" },
+          h("h2", {}, "📋 مراجعة قبل التسليم"),
+          h("p", {}, `جاوبت ${items.length - none} من ${items.length}`),
+          none ? h("p", { style: "color:#dc2626;font-weight:700" }, `⚠️ لسه ${none} سؤال من غير إجابة (الأحمر)`) : h("p", {}, "🎉 جاوبت على كل الأسئلة"),
+          marked ? h("p", {}, `🔖 ${marked} سؤال عليهم علامة مراجعة`) : null,
+          navigator(-1),
+          h("div", { class: "row", style: "justify-content:center" },
+            h("button", { class: "btn ghost", onclick: () => draw(Math.max(0, items.findIndex((it) => it.ans === null))) }, none ? "ارجع للأسئلة الناقصة" : "ارجع أراجع"),
+            h("button", { class: "btn glow", onclick: () => submit(false) }, "📨 سلّم الامتحان"))));
+    }
+
+    async function submit(timeUp) {
+      if (finished) return;
+      finished = true;
+      clearInterval(tick);
+      const spent = Math.min(total, Math.round((Date.now() - startAt) / 1000));
+      const rows = items.map((it) => ({ q: it.q, given: it.ans, correct: it.ans !== null && E.checkAnswer(it.q, it.ans) }));
+      for (const a of rows.filter((r) => r.given !== null)) {
+        const first = !d.seen[a.q.id];
+        d.seen[a.q.id] = (d.seen[a.q.id] || 0) + 1;
+        const r = E.applyAnswer(d.states[a.q.skill] || E.newSkillState(a.q.skill),
+          { questionId: a.q.id, form: a.q.form, correct: a.correct, hinted: false, day, firstTime: first, evidence: a.q.evidence, rules: bank.rules });
+        d.states[a.q.skill] = r.state;
+        d.coins += r.coins;
+        d.attempts.push({ t: Date.now(), day, q: a.q.id, v: a.q.version, bank: bankId, exam: true, given: a.given, correct: a.correct, hinted: false, events: r.events, ms: null });
+      }
+      const score = rows.filter((r) => r.correct).length;
+      d.seconds[day] = (d.seconds[day] || 0) + spent;
+      d.exams.push({ t: Date.now(), day, bank: bankId, real: opts.mode, score, total: rows.length, seconds: spent, wrong: rows.filter((r) => !r.correct).map((r) => r.q.id) });
+      await saveKid(kid, d);
+      const pct = Math.round((score / rows.length) * 100);
+      const units = {};
+      rows.forEach((r) => { const u = unitOf[r.q.skill] || "—"; const x = units[u] || (units[u] = { r: 0, t: 0 }); x.t += 1; if (r.correct) x.r += 1; });
+      const wrong = rows.filter((r) => !r.correct);
+      render(h("div", { class: "card stack", style: "text-align:center" },
+          h("div", { class: "monster" }, pct >= 90 ? "🏆" : pct >= 70 ? "🌟" : "💪"),
+          h("h2", {}, `${score} من ${rows.length} — ${pct}%`),
+          h("p", { class: "muted" }, `${timeUp ? "⏰ الوقت خلص وسلّمنا لك. " : ""}الوقت اللي خدته: ${fmt(spent)} من ${fmt(total)}`),
+          h("p", {}, pct >= 90 ? "ممتاز! جاهز للامتحان الحقيقي." : pct >= 70 ? "كويس جدًا. راجع الغلطات تحت." : "محتاج مراجعة. الغلطات اتحوّلت لوحوش في التدريب."),
+          h("ul", { style: "text-align:start" }, Object.entries(units).map(([u, x]) => h("li", {}, `${u}: ${x.r}/${x.t} (${Math.round((x.r / x.t) * 100)}%)`))),
+          h("div", { class: "row", style: "justify-content:center" },
+            h("button", { class: "btn", onclick: () => realExam(kid, bankId, opts) }, "امتحان تاني"),
+            h("button", { class: "btn ghost", onclick: back }, "رجوع"))),
+        wrong.length ? h("h3", {}, "الغلطات والأسئلة اللي ماتجاوبتش") : null,
+        wrong.map((a) => h("div", { class: "card stack" },
+          h("div", { dir, style: "font-weight:600" }, a.q.prompt),
+          h("div", {}, a.given === null ? "ماجاوبتش — " : "إجابتك: ", a.given === null ? null : h("b", { dir }, a.given), a.given === null ? null : " — ", "الصح: ", h("b", { dir }, a.q.answer)),
+          h("div", { class: "muted", dir }, a.q.explain),
+          a.q.page ? pageButton(bankId, a.q.pageBook || "ass", a.q.page, "صفحة الكتاب") : null, lessonButton(bankId, a.q.skill))));
+    }
+    draw(0);
   }
 
   // «اعرف مستواك» (بابا، 11 نوفمبر): سلّم من 6 درجات بيبدأ من أسهل حاجة ويطلع لحد ما يعرف الولد آخره فين.

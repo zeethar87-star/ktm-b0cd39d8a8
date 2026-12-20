@@ -136,7 +136,11 @@
       };
       render(h("div", { class: "ep" }, controls(),
         h("div", { class: "ep-stage fx-pop" }, h("div", { class: "ep-big" }, "⏸️❓"), h("div", { class: "ep-text" }, scenes[0].film ? `دورك! سؤال ${i} من ${scenes.length - 1}` : "استنى! سؤال فجأة")),
-        h("div", { class: "card stack" }, h("div", { class: "prompt", dir }, q.prompt), answerArea(q, dir, go), feedback)));
+        h("div", { class: "card stack" }, h("div", { class: "prompt", dir: q.say ? "ltr" : dir }, q.prompt), answerArea(q, dir, go), feedback,
+          q.say && ui.sayWord ? h("div", { class: "tools" }, h("button", { class: "btn small", onclick: () => ui.sayWord(q) }, "🔊 اسمعي تاني")) : null)));
+      // سؤال سماع (زي الكرسي): الكلمة تتنطق لوحدها بعد صوت البوق، زي المستويات (رأي يقين 19 ديسمبر)
+      const mine = token;
+      if (q.say && ui.sayWord) setTimeout(() => { if (mine === token) ui.sayWord(q); }, 700);
     }
 
     function finish() {
