@@ -518,3 +518,7 @@ body.lang-en .tr-line, body.lang-en .tr-lesson { display: none; }
 .pr-alarm ul { margin: 6px 0; padding-inline-start: 20px; }
 @keyframes pr-border { 0% { border-color: #ef4444; } 50% { border-color: #3b82f6; } }
 @media (prefers-reduced-motion: reduce) { .pr-siren, .pr-alarm { animation: none; } }
+/* امتحانات «آخر السنة» و«على الوقت»: ألوان مميزة عن باقي الأزرار */
+.btn.btn-final { background: linear-gradient(135deg, #f59e0b, #dc2626); color: #fff; border: 0; font-weight: 800; box-shadow: 0 4px 14px rgba(220,38,38,.35); }
+.btn.btn-timed { background: linear-gradient(135deg, #06b6d4, #2563eb); color: #fff; border: 0; font-weight: 800; box-shadow: 0 4px 14px rgba(37,99,235,.35); }
+.btn.btn-final:hover, .btn.btn-timed:hover { filter: brightness(1.08); }
