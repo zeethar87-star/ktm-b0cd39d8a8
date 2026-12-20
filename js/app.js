@@ -674,6 +674,7 @@
     const last = (d.exams || []).filter((x) => x.bank === bankId && !x.skill && !x.weak && !x.real).slice(-1)[0];
     const lastReal = (m) => (d.exams || []).filter((x) => x.bank === bankId && x.real === m).slice(-1)[0];
     const realOn = kid === "aslam" && REAL_EXAM_BANKS.includes(bankId);
+    const ms = monsterState(d, bank);
     const lastWeak = (d.exams || []).filter((x) => x.bank === bankId && x.weak).slice(-1)[0];
     const due = bank.skills.filter((s) => d.states[s.id] && E.isDue(d.states[s.id], today())).length;
     const units = [...new Set(bank.skills.map((s) => s.unit || ""))];
@@ -692,8 +693,8 @@
           `🏁 امتحان آخر السنة (45 دقيقة)${lastReal("final") ? ` — آخر مرة ${lastReal("final").score}/${lastReal("final").total}` : ""}`) : null,
         realOn ? h("button", { class: "btn btn-timed", onclick: () => realExam(kid, bankId, { mode: "timed", n: 20, minutes: 10, title: "⏱️ امتحان على الوقت" }) },
           `⏱️ امتحان على الوقت (10 دقايق)${lastReal("timed") ? ` — آخر مرة ${lastReal("timed").score}/${lastReal("timed").total}` : ""}`) : null,
-        realOn ? h("button", { class: "btn btn-monster", onclick: () => realExam(kid, bankId, { mode: "monster", n: 100, minutes: 75, title: "👹 وحش الوحوش" }) },
-          `👹 وحش الوحوش — أخطائك القديمة بس${lastReal("monster") ? ` (آخر مرة ${lastReal("monster").score}/${lastReal("monster").total})` : ""}`) : null,
+        (ms.alive.length + ms.killed) ? h("button", { class: "btn btn-monster", onclick: () => realExam(kid, bankId, { mode: "monster", n: 60, minutes: Math.max(8, Math.ceil(Math.min(60, ms.alive.length + ms.sib.length) * 0.8)), title: "👹 قاتل الأخطاء" }) },
+          `👹 قاتل الأخطاء — ${ms.alive.length} غلطة حيّة${ms.sib.length ? ` + ${ms.sib.length} أخوات` : ""} · اتقتل ${ms.killed}${lastReal("monster") ? ` (آخر مرة ${lastReal("monster").score}/${lastReal("monster").total})` : ""}`) : null,
         realOn ? h("button", { class: "btn btn-sample", onclick: () => realExam(kid, bankId, { mode: "sample", n: 30, minutes: 30, title: "🆕 النموذج الجديد" }) },
           `🆕 النموذج الجديد — امتحان استرشادي (جديد)${lastReal("sample") ? ` (آخر مرة ${lastReal("sample").score}/${lastReal("sample").total})` : ""}`) : null,
         h("button", { class: "btn ghost", onclick: () => ladder(kid, bankId) }, "🧗 اعرف مستواك"),
@@ -1340,6 +1341,23 @@
 
   // امتحانات حقيقية (20 ديسمبر، طلب بابا لدراسات أسلم): «آخر السنة» و«على الوقت».
   // تايمر بيعدّ تنازلي، تخطّي، علامة 🔖 للمراجعة، والإجابة بتتحفظ وتتغيّر، ومفيش تصحيح غير بعد التسليم زي الورقة بالظبط.
+  // «قاتل الأخطاء» بيتطوّر لوحده: السؤال الغلط بيفضل حيّ لحد ما يتجاوب صح مرتين ورا بعض (وقتها اتقتل).
+  // ولو درس فيه غلطتين حيّتين أو أكتر، بنضيف له لحد 3 أسئلة أخوات لسه ماتجرّبتش عشان نكشف نفس الضعف قبل ما يتكرر في الامتحان.
+  function monsterState(d, bank) {
+    const hist = {};
+    (d.attempts || []).slice().sort((a, b) => (a.t || 0) - (b.t || 0)).forEach((a) => { if (a.bank === bank.id && a.q) (hist[a.q] = hist[a.q] || []).push(a.correct !== false); });
+    const byId = Object.fromEntries(bank.questions.map((q) => [q.id, q]));
+    const everWrong = Object.keys(hist).filter((id) => byId[id] && byId[id].skill !== MONSTER_SAMPLE_SKILL && hist[id].includes(false));
+    const dead = (id) => hist[id].length >= 2 && hist[id].slice(-2).every(Boolean);
+    const alive = everWrong.filter((id) => !dead(id));
+    const cnt = {};
+    alive.forEach((id) => { const s = byId[id].skill; cnt[s] = (cnt[s] || 0) + 1; });
+    const sib = [];
+    Object.keys(cnt).filter((s) => cnt[s] >= 2).forEach((s) => {
+      bank.questions.filter((q) => q.skill === s && !hist[q.id] && q.skill !== MONSTER_SAMPLE_SKILL && !q.wp).slice(0, 3).forEach((q) => sib.push(q.id));
+    });
+    return { alive, sib, killed: everWrong.length - alive.length };
+  }
   async function realExam(kid, bankId, opts = {}) {
     const bank = window.BANKS[bankId];
     const rv = await reviews();
@@ -1356,14 +1374,15 @@
     if (opts.mode === "monster") {
       const wrongCount = {}, lastOk = {};
       (d.attempts || []).forEach((a) => { if (a.bank !== bankId || !a.q) return; lastOk[a.q] = a.correct !== false; if (a.correct === false) wrongCount[a.q] = (wrongCount[a.q] || 0) + 1; });
-      const mine = pool.filter((q) => wrongCount[q.id] && q.skill !== MONSTER_SAMPLE_SKILL);
+      const ms = monsterState(d, bank), live = new Set([...ms.alive, ...ms.sib]);
+      const mine = pool.filter((q) => live.has(q.id));
       mine.sort((a, b) => (Number(lastOk[a.id] !== false) - Number(lastOk[b.id] !== false)) || ((wrongCount[b.id] || 0) - (wrongCount[a.id] || 0)));
       pool.length = 0; mine.forEach((q) => pool.push(q));
     }
     // «النموذج الجديد»: أسئلة النموذج الاسترشادي بس، بترتيبها زي الورقة
     if (opts.mode === "sample") { const mine = pool.filter((q) => q.skill === MONSTER_SAMPLE_SKILL); pool.length = 0; mine.forEach((q) => pool.push(q)); }
     const n = Math.min(opts.n || 30, pool.length);
-    if (n < 5) return render(h("div", { class: "card stack" }, h("h2", {}, "أسئلة المادة دي قليلة على الامتحان ده"), h("button", { class: "btn", onclick: back }, "رجوع")));
+    if (n < (opts.mode === "monster" ? 1 : 5)) return render(h("div", { class: "card stack" }, h("h2", {}, "أسئلة المادة دي قليلة على الامتحان ده"), h("button", { class: "btn", onclick: back }, "رجوع")));
     const order = Object.fromEntries(bank.skills.map((s, k) => [s.id, k]));
     const unitOf = Object.fromEntries(bank.skills.map((s) => [s.id, s.unit || ""]));
     // توزيع بالتبادل على كل الدروس عشان الامتحان يغطي المنهج كله
