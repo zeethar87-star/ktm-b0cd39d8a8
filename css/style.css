@@ -529,3 +529,4 @@ body.lang-en .tr-line, body.lang-en .tr-lesson { display: none; }
 
 .btn.btn-oldwrong{background:linear-gradient(135deg,#7c2d12,#431407);color:#fff;border:2px solid #fb923c;text-shadow:0 1px 2px #000;font-weight:800}
 .btn.btn-oldwrong:hover{filter:brightness(1.15)}
+.pr-siren.s1{font-size:12px}.pr-siren.s2{font-size:17px}.pr-siren.s3{font-size:23px}.pr-siren.s4{font-size:30px}

@@ -204,7 +204,7 @@
       createSvgRing(s.pct, 52, 6),
       el("span", { class: "pr-mini-name" }, `${s.icon} ${s.subject}`),
       el("span", { class: "pr-mini-sub" }, s.closed ? "قفّلها ✓" : `فاضل ${s.remainingPct}%`),
-      s.closed ? null : el("span", { class: "pr-siren", "aria-hidden": "true" }, "🚨"));
+      s.closed ? null : el("span", { class: "pr-siren s" + (s.remainingPct > 60 ? 4 : s.remainingPct > 35 ? 3 : s.remainingPct > 15 ? 2 : 1), "aria-hidden": "true" }, "🚨"));
       grid.append(card);
     }
     const wrap = el("div", {}, grid);
