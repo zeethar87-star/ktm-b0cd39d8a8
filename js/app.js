@@ -695,8 +695,10 @@
           `🏁 امتحان آخر السنة (45 دقيقة)${lastReal("final") ? ` — آخر مرة ${lastReal("final").score}/${lastReal("final").total}` : ""}`) : null,
         realOn ? h("button", { class: "btn btn-timed", onclick: () => realExam(kid, bankId, { mode: "timed", n: 20, minutes: 10, title: "⏱️ امتحان على الوقت" }) },
           `⏱️ امتحان على الوقت (10 دقايق)${lastReal("timed") ? ` — آخر مرة ${lastReal("timed").score}/${lastReal("timed").total}` : ""}`) : null,
-        (ms.alive.length + ms.killed) ? h("button", { class: "btn btn-monster", onclick: () => realExam(kid, bankId, { mode: "monster", n: 60, minutes: Math.max(8, Math.ceil(Math.min(60, ms.alive.length + ms.sib.length) * 0.8)), title: "👹 قاتل الأخطاء" }) },
-          `👹 قاتل الأخطاء — ${ms.alive.length} غلطة حيّة${ms.sib.length ? ` + ${ms.sib.length} أخوات` : ""} · اتقتل ${ms.killed}${lastReal("monster") ? ` (آخر مرة ${lastReal("monster").score}/${lastReal("monster").total})` : ""}`) : null,
+        kid === "aslam" && ms.all.length ? h("button", { class: "btn btn-oldwrong", onclick: () => realExam(kid, bankId, { mode: "oldwrong", n: 100, minutes: Math.max(10, Math.ceil(Math.min(100, ms.all.length) * 0.8)), title: "🗂️ أخطاء أسلم القديمة" }) },
+          `🗂️ أخطاء أسلم القديمة كلها — ${ms.all.length} سؤال غلط فيهم قبل كده${lastReal("oldwrong") ? ` (آخر مرة ${lastReal("oldwrong").score}/${lastReal("oldwrong").total})` : ""}`) : null,
+        (ms.alive.length + ms.killed) ? h("button", { class: "btn btn-monster", onclick: () => realExam(kid, bankId, { mode: "monster", n: 60, minutes: Math.max(8, Math.ceil(Math.min(60, ms.alive.length + ms.sib.length) * 0.8)), title: "👹 قاتل الأخطاء المحدّث" }) },
+          `👹 قاتل الأخطاء المحدّث — ${ms.alive.length} غلطة حيّة${ms.repeated ? ` (منها ${ms.repeated} مكررة)` : ""}${ms.sib.length ? ` + ${ms.sib.length} توائم` : ""} · اتقتل ${ms.killed}${lastReal("monster") ? ` (آخر مرة ${lastReal("monster").score}/${lastReal("monster").total})` : ""}`) : null,
         sampleN ? h("button", { class: "btn btn-sample", onclick: () => realExam(kid, bankId, { mode: "sample", n: Math.min(60, sampleN), minutes: Math.max(30, Math.ceil(Math.min(60, sampleN) * 0.8)), title: "🆕 النموذج الجديد" }) },
           `🆕 النموذج الجديد — امتحان استرشادي (جديد)${lastReal("sample") ? ` (آخر مرة ${lastReal("sample").score}/${lastReal("sample").total})` : ""}`) : null,
         h("button", { class: "btn ghost", onclick: () => ladder(kid, bankId) }, "🧗 اعرف مستواك"),
@@ -1350,15 +1352,17 @@
     (d.attempts || []).slice().sort((a, b) => (a.t || 0) - (b.t || 0)).forEach((a) => { if (a.bank === bank.id && a.q) (hist[a.q] = hist[a.q] || []).push(a.correct !== false); });
     const byId = Object.fromEntries(bank.questions.map((q) => [q.id, q]));
     const everWrong = Object.keys(hist).filter((id) => byId[id] && !isSampleQ(bank.id, byId[id]) && hist[id].includes(false));
-    const dead = (id) => hist[id].length >= 2 && hist[id].slice(-2).every(Boolean);
+    const wc = {}; Object.keys(hist).forEach((id) => { wc[id] = hist[id].filter((x) => !x).length; });
+    // الغلطة المكررة (غلط فيها مرتين أو أكتر) بتفضل لحد ما تتجاوب صح 3 مرات ورا بعض، والعادية مرتين
+    const dead = (id) => { const need = wc[id] >= 2 ? 3 : 2; return hist[id].length >= need && hist[id].slice(-need).every(Boolean); };
     const alive = everWrong.filter((id) => !dead(id));
     const cnt = {};
     alive.forEach((id) => { const s = byId[id].skill; cnt[s] = (cnt[s] || 0) + 1; });
     const sib = [];
-    Object.keys(cnt).filter((s) => cnt[s] >= 2).forEach((s) => {
-      bank.questions.filter((q) => q.skill === s && !hist[q.id] && !isSampleQ(bank.id, q) && !q.wp).slice(0, 3).forEach((q) => sib.push(q.id));
+    Object.keys(cnt).forEach((s) => {
+      bank.questions.filter((q) => q.skill === s && !hist[q.id] && !isSampleQ(bank.id, q) && !q.wp).slice(0, Math.min(6, 3 * cnt[s])).forEach((q) => sib.push(q.id));
     });
-    return { alive, sib, killed: everWrong.length - alive.length };
+    return { alive, sib, killed: everWrong.length - alive.length, all: everWrong, repeated: alive.filter((id) => wc[id] >= 2).length };
   }
   async function realExam(kid, bankId, opts = {}) {
     const bank = window.BANKS[bankId];
@@ -1373,10 +1377,10 @@
     const pool = bank.questions.map((q) => effective(q, rv)).filter((q) => statusOf(q, rv) === "approved" && !q.wp
       && window.Session.playable(q, { hasEnglishVoice, recorded, files: window.WORD_VOICES }));
     // «وحش الوحوش»: كل سؤال أسلم غلط فيه قبل كده (من سجل المحاولات) + أسئلة النموذج الاسترشادي، الغلطان دلوقتي الأول
-    if (opts.mode === "monster") {
+    if (opts.mode === "monster" || opts.mode === "oldwrong") {
       const wrongCount = {}, lastOk = {};
       (d.attempts || []).forEach((a) => { if (a.bank !== bankId || !a.q) return; lastOk[a.q] = a.correct !== false; if (a.correct === false) wrongCount[a.q] = (wrongCount[a.q] || 0) + 1; });
-      const ms = monsterState(d, bank), live = new Set([...ms.alive, ...ms.sib]);
+      const ms = monsterState(d, bank), live = new Set(opts.mode === "oldwrong" ? ms.all : [...ms.alive, ...ms.sib]);
       const mine = pool.filter((q) => live.has(q.id));
       mine.sort((a, b) => (Number(lastOk[a.id] !== false) - Number(lastOk[b.id] !== false)) || ((wrongCount[b.id] || 0) - (wrongCount[a.id] || 0)));
       pool.length = 0; mine.forEach((q) => pool.push(q));
@@ -1384,7 +1388,7 @@
     // «النموذج الجديد»: أسئلة النموذج الاسترشادي بس، بترتيبها زي الورقة
     if (opts.mode === "sample") { let mine = pool.filter((q) => isSampleQ(bankId, q)); if (mine.length > (opts.n || 30)) mine = shuffle(mine.slice()).slice(0, opts.n).sort((a, b) => a.id < b.id ? -1 : 1); pool.length = 0; mine.forEach((q) => pool.push(q)); }
     const n = Math.min(opts.n || 30, pool.length);
-    if (n < (opts.mode === "monster" ? 1 : 5)) return render(h("div", { class: "card stack" }, h("h2", {}, "أسئلة المادة دي قليلة على الامتحان ده"), h("button", { class: "btn", onclick: back }, "رجوع")));
+    if (n < (opts.mode === "monster" || opts.mode === "oldwrong" ? 1 : 5)) return render(h("div", { class: "card stack" }, h("h2", {}, "أسئلة المادة دي قليلة على الامتحان ده"), h("button", { class: "btn", onclick: back }, "رجوع")));
     const order = Object.fromEntries(bank.skills.map((s, k) => [s.id, k]));
     const unitOf = Object.fromEntries(bank.skills.map((s) => [s.id, s.unit || ""]));
     // توزيع بالتبادل على كل الدروس عشان الامتحان يغطي المنهج كله
@@ -1392,7 +1396,7 @@
     shuffle(pool).forEach((q) => { (bySkill[q.skill] = bySkill[q.skill] || []).push(q); });
     const lists = bank.skills.map((s) => bySkill[s.id] || []).filter((l) => l.length);
     const chosen = [];
-    if (opts.mode === "monster" || opts.mode === "sample") pool.slice(0, n).forEach((q) => chosen.push(q));
+    if (opts.mode === "monster" || opts.mode === "oldwrong" || opts.mode === "sample") pool.slice(0, n).forEach((q) => chosen.push(q));
     else for (let r = 0; chosen.length < n; r++) {
       let any = false;
       for (const l of lists) { if (l[r]) { any = true; chosen.push(l[r]); if (chosen.length >= n) break; } }
