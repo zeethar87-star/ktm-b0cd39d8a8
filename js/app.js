@@ -356,12 +356,18 @@
   let activeBankLang = null;
   let currentBankId = null; // المادة المفتوحة (لمكان «💬 رأيي»)
   const langMode = () => { try { return localStorage.getItem("langMode") || "ar-en"; } catch (e) { return "ar-en"; } };
-  const applyLang = () => document.body.classList.toggle("lang-en", langMode() === "en");
+  // التلات أوضاع: «عربي ← En» (سطر عربي فوق الإنجليزي) ← «عربي كامل» (السؤال والاختيارات والشرح بالعربي، للعلوم) ← «En» (إنجليزي بس)
+  const applyLang = () => {
+    document.body.classList.toggle("lang-en", langMode() === "en");
+    document.body.classList.toggle("lang-ar", langMode() === "ar");
+    if (window.FullAr) window.FullAr.refresh();
+  };
   function langButton() {
-    const label = () => (langMode() === "en" ? "🌐 En" : "🌐 عربي ← En");
-    const b = h("button", { class: "btn ghost small", "aria-label": "اللغة", title: "عربي مع الإنجليزي، ولا إنجليزي بس" }, label());
+    const label = () => (langMode() === "en" ? "🌐 En" : langMode() === "ar" ? "🌐 عربي كامل" : "🌐 عربي ← En");
+    const b = h("button", { class: "btn ghost small", "aria-label": "اللغة", title: "عربي مع الإنجليزي، أو عربي كامل (في العلوم)، أو إنجليزي بس" }, label());
     b.addEventListener("click", () => {
-      try { localStorage.setItem("langMode", langMode() === "en" ? "ar-en" : "en"); } catch (e) { /* مش مهم */ }
+      const next = { "ar-en": "ar", ar: "en", en: "ar-en" }[langMode()] || "ar-en";
+      try { localStorage.setItem("langMode", next); } catch (e) { /* مش مهم */ }
       b.textContent = label(); applyLang();
     });
     return b;
