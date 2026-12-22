@@ -327,6 +327,7 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .tr-line { text-align: center; color: var(--muted); font-size: 18px; margin-bottom: -6px; }
 .tr-lesson ul { margin: 6px 0; }
 body.lang-en .tr-line, body.lang-en .tr-lesson { display: none; }
+.tr-line.tr-exp { text-align: right; font-size: 16px; margin: 6px 0 0; color: var(--text, inherit); background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 10px; }
 /* إعادة الميم ومكتبة «ميمزي» */
 .meme-replay { font: inherit; font-size: 15px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; margin: 6px auto 0; display: block; }
 .meme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }

@@ -370,6 +370,11 @@
     const t = q && !q.say && (window.TR || {})[q.id];
     return t ? h("div", { class: "tr-line", dir: "rtl" }, t) : null;
   }
+  // شرح عربي تحت الشرح الإنجليزي بعد الإجابة (طلب بابا 22 ديسمبر): data/trx/<bankId>.js ← window.TRX[رقم السؤال]
+  function trExp(q) {
+    const t = q && (window.TRX || {})[q.id];
+    return t ? h("div", { class: "tr-line tr-exp", dir: "rtl" }, "🔤 بالعربي: ", t) : null;
+  }
   function trLesson(s) {
     const t = (window.TR || {})[`lesson:${s.id}`];
     return t ? h("div", { class: "tr-lesson feedback", dir: "rtl" }, h("b", {}, "بالعربي: ", t.title), h("ul", {}, t.points.map((p) => h("li", {}, p))), t.example ? h("div", {}, "✏️ ", t.example) : null) : null;
@@ -1177,7 +1182,7 @@
           monster.classList.add("laugh");
           feedback.replaceChildren(slot, h("div", { class: "feedback bad stack" },
             h("div", {}, "😅 الإجابة الصح: ", h("b", { dir }, q.answer)),
-            h("div", { dir }, q.explain),
+            h("div", { dir }, q.explain), trExp(q),
             h("div", { class: "row" }, q.page ? pageButton(bankId, q.pageBook || "ass", q.page, "صفحة الكتاب") : null, lessonButton(bankId, q.skill)),
             h("div", { class: "muted" }, "الغلطة دي بقت وحش هيرجعلك في «وحوش المراجعة».")),
             h("div", { class: "row", style: "justify-content:center;margin-top:12px" }, h("button", { class: "btn", onclick: () => ask(i + 1) }, "كمّل ←")));
@@ -1377,7 +1382,7 @@
         wrong.map((a) => h("div", { class: "card stack" },
           h("div", { dir, style: "font-weight:600" }, a.q.prompt),
           h("div", {}, "إجابتك: ", h("b", { dir }, a.given), " — الصح: ", h("b", { dir }, a.q.answer)),
-          h("div", { class: "muted", dir }, a.q.explain),
+          h("div", { class: "muted", dir }, a.q.explain), trExp(a.q),
           a.q.wp ? h("button", { class: "btn small glow", onclick: () => wordsPlay(kid, bankId, [window.WORDLIB[a.q.wp]], "learn") }, "🎬 شوف الكلمة تاني") : null,
           a.q.page ? pageButton(bankId, a.q.pageBook || "ass", a.q.page, "صفحة الكتاب") : null, lessonButton(bankId, a.q.skill))));
       // ميم النهاية: احتفال الزعيم لو 70% أو أكتر، وإلا ميم «يلا نكمّل»
@@ -1559,7 +1564,7 @@
         wrong.map((a) => h("div", { class: "card stack" },
           h("div", { dir, style: "font-weight:600" }, a.q.prompt),
           h("div", {}, a.given === null ? "ماجاوبتش — " : "إجابتك: ", a.given === null ? null : h("b", { dir }, a.given), a.given === null ? null : " — ", "الصح: ", h("b", { dir }, a.q.answer)),
-          h("div", { class: "muted", dir }, a.q.explain),
+          h("div", { class: "muted", dir }, a.q.explain), trExp(a.q),
           a.q.page ? pageButton(bankId, a.q.pageBook || "ass", a.q.page, "صفحة الكتاب") : null, lessonButton(bankId, a.q.skill))));
     }
     draw(0);
@@ -1667,7 +1672,7 @@
         wrong.map((a) => h("div", { class: "card stack" },
           h("div", { dir, style: "font-weight:600" }, a.q.prompt),
           h("div", {}, "إجابتك: ", h("b", { dir }, a.given), " — الصح: ", h("b", { dir }, a.q.answer)),
-          h("div", { class: "muted", dir }, a.q.explain), lessonButton(bankId, a.q.skill))));
+          h("div", { class: "muted", dir }, a.q.explain), trExp(a.q), lessonButton(bankId, a.q.skill))));
       showReaction(rx.react(top >= 4 ? { event: "ANSWER_CORRECT", boss_cleared: true } : { event: "HINT" }), document.getElementById("ladder-end"));
     }
     ask();
@@ -1800,7 +1805,7 @@
         noHints(kid) ? null : h("button", { class: "btn ghost small", onclick: (ev) => {
           hinted = true; ev.currentTarget.disabled = true;
           const slot = h("div", { class: "reaction-slot" });
-          feedback.replaceChildren(h("div", { class: "feedback", dir: lang }, "💡 ", q.explain), slot);
+          feedback.replaceChildren(h("div", { class: "feedback", dir: lang }, "💡 ", q.explain, trExp(q)), slot);
           showReaction(rx.react({ event: "HINT", ku: q.skill }), slot);
         } }, "💡 تلميح"),
         h("button", { class: "btn ghost small", onclick: () => flag(q) }, "🚩 السؤال ده فيه مشكلة"));
@@ -1845,7 +1850,7 @@
           : h("div", { class: "feedback bad stack" },
               h("div", {}, r.events.includes("born") ? "اتولد وحش جديد 😅" : r.events.includes("zombie") ? "الوحش رجع زومبي 🧟" : "الوحش كبر شوية 😅",
                 " الإجابة الصح: ", h("b", { dir: lang }, q.answer)),
-              h("div", { dir: lang }, q.explain),
+              h("div", { dir: lang }, q.explain), trExp(q),
               lessonButton(bankId, q.skill),
               r.state.needsParent ? h("div", {}, "🙋 الوحش ده هيستنى بابا يشرحه معاك.") : null);
         const slot = h("div", { class: "reaction-slot" });
@@ -2143,7 +2148,7 @@
           : h("div", { class: "feedback bad stack" },
               h("div", {}, r.events.includes("born") ? "اتولد وحش جديد 😅" : r.events.includes("zombie") ? "الوحش رجع زومبي 🧟" : "الوحش كبر شوية 😅",
                 " الإجابة الصح: ", h("b", { dir: "ltr" }, answerText(q))),
-              h("div", { dir: "ltr" }, q.explain),
+              h("div", { dir: "ltr" }, q.explain), trExp(q),
               pageButton(bankId, q.pageBook, q.page, "شوف صفحة الكتاب"),
               r.state.needsParent ? h("div", {}, "🙋 الوحش ده هيستنى بابا يشرحه معاك.") : null), nextBtn);
         showReaction(rx.react({ event: correct ? "ANSWER_CORRECT" : "ANSWER_WRONG", ku: q.skill, response_ms: 4000, hint_used: hinted }), slot);
