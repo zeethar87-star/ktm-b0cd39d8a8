@@ -675,6 +675,7 @@
   const SAMPLE_SKILLS = { "aslam-social": "ss5-sample", "aslam-islamic": "isl5-sample" }; // درس النموذج الجديد في كل مادة (بيتفصل عن «قاتل الأخطاء»)
   const isSampleQ = (bankId, q) => !!SAMPLE_SKILLS[bankId] && q.skill === SAMPLE_SKILLS[bankId];
   const REAL_EXAM_BANKS = ["aslam-social"]; // المواد اللي فيها امتحان آخر السنة وعلى الوقت (بتتوسّع بإضافة اسم البنك)
+  const PAST_EXAM_BANKS = ["aslam-arabic"]; // المواد اللي فيها «امتحانات سابقة حقيقية» (أسئلة معلّمة past:true ومكتوب مصدر كل سؤال)
   const EXAM_NAME = { english: "امتحان الإنجليزي العادي (كتاب الوزارة)", connect: "امتحان كونكت بلس (المعاصر)",treetops: "امتحان تري توبس (الأزهر)", rays: "امتحان Rays of Wisdom (الأزهر)" };
   async function subjectMenu(kid, bankId) {
     const st = await settings();
@@ -688,6 +689,7 @@
     const realOn = kid === "aslam" && REAL_EXAM_BANKS.includes(bankId);
     const ms = monsterState(d, bank);
     const sampleN = kid === "aslam" ? bank.questions.filter((q) => isSampleQ(bankId, q)).length : 0;
+    const pastN = kid === "aslam" && PAST_EXAM_BANKS.includes(bankId) ? bank.questions.filter((q) => q.past).length : 0;
     const lastWeak = (d.exams || []).filter((x) => x.bank === bankId && x.weak).slice(-1)[0];
     const SR = window.Siren, SK = SR ? SR.skillMap(bank, d) : {};
     // سرينة الامتحان على قدّ الباقي: ماتعملش = متوسطة، وكل ما الدرجة بعيدة عن الكمال بتكبر، والكامل بيطفيها
@@ -716,6 +718,8 @@
           `👹 قاتل الأخطاء المحدّث — ${ms.alive.length} غلطة حيّة${ms.repeated ? ` (منها ${ms.repeated} مكررة)` : ""}${ms.sib.length ? ` + ${ms.sib.length} توائم` : ""} · اتقتل ${ms.killed}${lastReal("monster") ? ` (آخر مرة ${lastReal("monster").score}/${lastReal("monster").total})` : ""}`, ex(Math.min(8, ms.alive.length), `${ms.alive.length} غلطة حيّة`)) : null,
         sampleN ? h("button", { class: "btn btn-sample", onclick: () => realExam(kid, bankId, { mode: "sample", n: Math.min(60, sampleN), minutes: Math.max(30, Math.ceil(Math.min(60, sampleN) * 0.8)), title: "🆕 النموذج الجديد" }) },
           `🆕 النموذج الجديد — امتحان استرشادي (جديد)${lastReal("sample") ? ` (آخر مرة ${lastReal("sample").score}/${lastReal("sample").total})` : ""}`, ex(examW(lastReal("sample"), 3), lastReal("sample") ? "لسه مجبتش الدرجة الكاملة" : "لسه ماتعملش")) : null,
+        pastN ? h("button", { class: "btn btn-past", onclick: () => realExam(kid, bankId, { mode: "past", n: Math.min(40, pastN), minutes: 40, title: "📜 امتحانات سابقة حقيقية" }) },
+          `📜 امتحانات سابقة حقيقية (آخر 5 سنين) — ${pastN} سؤال${lastReal("past") ? ` (آخر مرة ${lastReal("past").score}/${lastReal("past").total})` : ""}`, ex(examW(lastReal("past"), 3), lastReal("past") ? "لسه مجبتش الدرجة الكاملة" : "لسه ماتعملش")) : null,
         h("button", { class: "btn ghost", onclick: () => ladder(kid, bankId) }, "🧗 اعرف مستواك"),
         h("button", { class: "btn ghost", onclick: () => memeLibrary(kid, () => subjectMenu(kid, bankId)) }, "🎬 ميمزي"),
         window.WordShow && window.WordShow.forBank(kid, bankId).length ? h("button", { class: "btn glow", onclick: () => wordsMenu(kid, bankId) },
@@ -1441,6 +1445,8 @@
     }
     // «النموذج الجديد»: أسئلة النموذج الاسترشادي بس، بترتيبها زي الورقة
     if (opts.mode === "sample") { let mine = pool.filter((q) => isSampleQ(bankId, q)); if (mine.length > (opts.n || 30)) mine = shuffle(mine.slice()).slice(0, opts.n).sort((a, b) => a.id < b.id ? -1 : 1); pool.length = 0; mine.forEach((q) => pool.push(q)); }
+    // «امتحانات سابقة حقيقية»: أسئلة الامتحانات المنقولة بس، موزّعة على الدروس
+    if (opts.mode === "past") { const mine = pool.filter((q) => q.past); pool.length = 0; mine.forEach((q) => pool.push(q)); }
     const n = Math.min(opts.n || 30, pool.length);
     if (n < (opts.mode === "monster" || opts.mode === "oldwrong" ? 1 : 5)) return render(h("div", { class: "card stack" }, h("h2", {}, "أسئلة المادة دي قليلة على الامتحان ده"), h("button", { class: "btn", onclick: back }, "رجوع")));
     const order = Object.fromEntries(bank.skills.map((s, k) => [s.id, k]));
