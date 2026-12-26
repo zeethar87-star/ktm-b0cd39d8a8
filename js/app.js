@@ -674,7 +674,7 @@
   // الإنجليزي العادي (كونكت، الوزارة) وتري توبس وRays (إنجليزي الأزهر) مواد منفصلة بامتحانات منفصلة، فاسم الامتحان بيقول ده أنهي واحد
   const SAMPLE_SKILLS = { "aslam-social": "ss5-sample", "aslam-islamic": "isl5-sample" }; // درس النموذج الجديد في كل مادة (بيتفصل عن «قاتل الأخطاء»)
   const isSampleQ = (bankId, q) => !!SAMPLE_SKILLS[bankId] && q.skill === SAMPLE_SKILLS[bankId];
-  const REAL_EXAM_BANKS = ["aslam-social"]; // المواد اللي فيها امتحان آخر السنة وعلى الوقت (بتتوسّع بإضافة اسم البنك)
+  const REAL_EXAM_BANKS = ["aslam-social", "aslam-ict"]; // المواد اللي فيها امتحان آخر السنة وعلى الوقت (بتتوسّع بإضافة اسم البنك)
   const PAST_EXAM_BANKS = ["aslam-arabic"]; // المواد اللي فيها «امتحانات سابقة حقيقية» (أسئلة معلّمة past:true ومكتوب مصدر كل سؤال)
   const EXAM_NAME = { english: "امتحان الإنجليزي العادي (كتاب الوزارة)", connect: "امتحان كونكت بلس (المعاصر)",treetops: "امتحان تري توبس (الأزهر)", rays: "امتحان Rays of Wisdom (الأزهر)" };
   async function subjectMenu(kid, bankId) {
